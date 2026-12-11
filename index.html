@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur DJU / DJF / DJT &amp; Normalisation Climatique — DEXFORMA</title>
+<style>
+  /* Charte visuelle dégradé diagonal violet profond vers noir + cartes verre dépoli */
+  :root {
+    --bg-gradient: linear-gradient(135deg, #4b1d70 0%, #1c0b2b 42%, #000000 100%);
+    --card-bg: rgba(20, 12, 30, 0.78);
+    --card-border: rgba(168, 85, 247, 0.28);
+    --surface-sub: rgba(10, 6, 16, 0.65);
+    --primary: #a855f7;
+    --primary-hover: #c084fc;
+    --accent-cyan: #38bdf8;
+    --accent-green: #10b981;
+    --accent-amber: #f59e0b;
+    --accent-red: #f43f5e;
+    --text-main: #f3e8ff;
+    --text-muted: #c4b5fd;
+    --text-dim: #9ca3af;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg-gradient);
+    background-attachment: fixed;
+    color: var(--text-main);
+    min-height: 100vh;
+    line-height: 1.5;
+    padding: 24px 16px 48px;
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 20px 24px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    backdrop-filter: blur(12px);
+    margin-bottom: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  }
+
+  .brand-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--primary-hover);
+    background: rgba(168, 85, 247, 0.16);
+    border: 1px solid rgba(168, 85, 247, 0.35);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+
+  header h1 {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  header p {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .tab-btn {
+    background: rgba(25, 14, 38, 0.75);
+    color: var(--text-muted);
+    border: 1px solid var(--card-border);
+    padding: 11px 18px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .tab-btn:hover {
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, #6b21a8 0%, #3b0764 100%);
+    color: #ffffff;
+    border-color: var(--primary-hover);
+    box-shadow: 0 4px 18px rgba(168, 85, 247, 0.35);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  @media (max-width: 900px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 20px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    margin-bottom: 20px;
+  }
+
+  .card h2 {
+    font-size: 1.1rem;
+    color: #fff;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card h3 {
+    font-size: 0.96rem;
+    color: var(--primary-hover);
+    margin-bottom: 8px;
+  }
+
+  .kpi-box {
+    background: var(--surface-sub);
+    border: 1px solid rgba(168, 85, 247, 0.22);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+
+  .kpi-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .kpi-val {
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .kpi-sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .form-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 14px;
+    align-items: flex-end;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 145px;
+  }
+
+  label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  input, select, textarea {
+    background: rgba(8, 4, 14, 0.85);
+    border: 1px solid rgba(168, 85, 247, 0.35);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.92rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--primary-hover);
+    box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
+  }
+
+  .btn {
+    background: linear-gradient(135deg, #7e22ce 0%, #4c1d95 100%);
+    color: #fff;
+    border: 1px solid rgba(192, 132, 252, 0.45);
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.2s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(168, 85, 247, 0.35);
+  }
+
+  .btn-success {
+    background: linear-gradient(135deg, #059669 0%, #065f46 100%);
+    border-color: rgba(52, 211, 153, 0.5);
+  }
+
+  .btn-success:hover {
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+  }
+
+  .btn-secondary {
+    background: rgba(30, 18, 46, 0.9);
+    border: 1px solid rgba(168, 85, 247, 0.35);
+    color: var(--text-muted);
+  }
+
+  .btn-secondary:hover {
+    color: #fff;
+    border-color: var(--primary-hover);
+  }
+
+  .btn-danger {
+    background: rgba(159, 18, 57, 0.4);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    color: #fecdd3;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.88rem;
+  }
+
+  th, td {
+    padding: 9px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(168, 85, 247, 0.18);
+  }
+
+  th {
+    color: var(--primary-hover);
+    font-weight: 600;
+    background: rgba(12, 6, 20, 0.65);
+  }
+
+  td input {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 0.86rem;
+  }
+
+  .info-box {
+    background: rgba(59, 7, 100, 0.32);
+    border-left: 4px solid var(--primary);
+    padding: 12px 15px;
+    border-radius: 8px;
+    font-size: 0.87rem;
+    color: var(--text-main);
+    margin-top: 12px;
+  }
+
+  .alert-box {
+    padding: 14px 16px;
+    border-radius: 12px;
+    font-size: 0.92rem;
+    font-weight: 500;
+    margin-top: 14px;
+    border: 1px solid transparent;
+  }
+
+  .alert-ok {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #a7f3d0;
+  }
+
+  .alert-warn {
+    background: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #fde68a;
+  }
+
+  .alert-bad {
+    background: rgba(244, 63, 94, 0.16);
+    border-color: rgba(244, 63, 94, 0.5);
+    color: #fecdd3;
+  }
+
+  .chart-wrap {
+    width: 100%;
+    background: var(--surface-sub);
+    border: 1px solid rgba(168, 85, 247, 0.22);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 12px;
+  }
+
+  svg { width: 100%; height: auto; display: block; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+  }
+
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  /* Styles spécifiques à l'atelier des 10 cas pratiques */
+  .tracker-banner {
+    background: linear-gradient(135deg, rgba(88, 28, 135, 0.45) 0%, rgba(15, 7, 26, 0.88) 100%);
+    border: 1px solid rgba(192, 132, 252, 0.4);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 12px;
+    background: rgba(8, 4, 14, 0.85);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    margin-top: 10px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #a855f7 0%, #38bdf8 50%, #10b981 100%);
+    transition: width 0.35s ease;
+    border-radius: 999px;
+  }
+
+  .case-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .case-card.status-valid {
+    border-color: rgba(16, 185, 129, 0.55);
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.12);
+  }
+
+  .case-card.status-wrong {
+    border-color: rgba(244, 63, 94, 0.55);
+    box-shadow: 0 8px 24px rgba(244, 63, 94, 0.12);
+  }
+
+  .case-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .case-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge-level {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .lvl-debutant {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+  }
+
+  .lvl-intermediaire {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+
+  .lvl-avance {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+  }
+
+  .badge-theme {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    background: rgba(168, 85, 247, 0.15);
+    border: 1px solid rgba(168, 85, 247, 0.3);
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .badge-status {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: 8px;
+  }
+
+  .st-pending {
+    background: rgba(156, 163, 175, 0.15);
+    color: #d1d5db;
+    border: 1px solid rgba(156, 163, 175, 0.3);
+  }
+
+  .st-valid {
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+  }
+
+  .st-wrong {
+    background: rgba(244, 63, 94, 0.2);
+    color: #fda4af;
+    border: 1px solid rgba(244, 63, 94, 0.45);
+  }
+
+  .case-enonce {
+    font-size: 0.94rem;
+    color: #f3e8ff;
+    background: var(--surface-sub);
+    border: 1px solid rgba(168, 85, 247, 0.18);
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 14px;
+  }
+
+  .case-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .answer-group {
+    display: flex;
+    align-items: center;
+    background: rgba(8, 4, 14, 0.9);
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .answer-group input {
+    border: none;
+    background: transparent;
+    width: 145px;
+    padding: 9px 12px;
+    border-radius: 0;
+  }
+
+  .answer-group input:focus {
+    box-shadow: none;
+  }
+
+  .answer-unit {
+    padding: 0 12px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--primary-hover);
+    background: rgba(168, 85, 247, 0.14);
+    border-left: 1px solid rgba(168, 85, 247, 0.25);
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+  }
+
+  .correction-panel {
+    margin-top: 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    display: none;
+  }
+
+  .correction-panel.show {
+    display: block;
+  }
+
+  .correction-panel.corr-ok {
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #d1fae5;
+  }
+
+  .correction-panel.corr-bad {
+    background: rgba(244, 63, 94, 0.14);
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    color: #ffe4e6;
+  }
+
+  .correction-panel.corr-info {
+    background: rgba(56, 189, 248, 0.13);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    color: #e0f2fe;
+  }
+
+  .toast-msg {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    background: rgba(22, 12, 36, 0.96);
+    border: 1px solid var(--primary-hover);
+    color: #fff;
+    padding: 12px 18px;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    font-size: 0.9rem;
+    z-index: 9999;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(12px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .toast-msg.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  footer {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 24px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <span class="brand-badge">DEXFORMA • Module E-Learning Énergie</span>
+      <h1>Simulateur DJU / DJF / DJT &amp; Normalisation Climatique</h1>
+      <p>Outil interactif d'analyse des degrés jours, d'ajustement climatique des consommations et de détection de dérives</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-secondary" onclick="loadPreset('hiver')">Charger : Semaine Hiver</button>
+      <button class="btn btn-secondary" onclick="loadPreset('intersaison')">Charger : Intersaison (Chaud + Froid)</button>
+      <button class="btn btn-secondary" onclick="loadPreset('ete')">Charger : Canicule Été</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button id="btn-tab1" class="tab-btn active" onclick="switchTab('tab1', this)">1. Calculateur DJU / DJF / DJT</button>
+    <button id="btn-tab2" class="tab-btn" onclick="switchTab('tab2', this)">2. Normalisation Climatique &amp; Dérive</button>
+    <button id="btn-tab3" class="tab-btn" onclick="switchTab('tab3', this)">3. Cas Pratiques (10) &amp; Formules</button>
+  </div>
+
+  <!-- ONGLET 1 : CALCULATEUR DJU / DJF / DJT -->
+  <div id="tab1" class="panel active">
+    <div class="card">
+      <h2>Paramètres de calcul météorologique</h2>
+      <div class="form-row">
+        <div class="field">
+          <label for="baseChauffage">Température de base Chauffage — DJU (°C)</label>
+          <input type="number" id="baseChauffage" value="18" step="0.5" oninput="recalcAll()">
+        </div>
+        <div class="field">
+          <label for="baseFroid">Température de base Froid / Clim — DJF (°C)</label>
+          <input type="number" id="baseFroid" value="21" step="0.5" oninput="recalcAll()">
+        </div>
+        <div class="field">
+          <label for="methodeCalc">Méthode de calcul journalier</label>
+          <select id="methodeCalc" onchange="recalcAll()">
+            <option value="meteo">Méthode Météo classique : Tmoy = (Tmin + Tmax) / 2</option>
+            <option value="costic">Méthode Professionnelle (type Costic / lissée)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-top:14px;">
+        <div class="kpi-box">
+          <div class="kpi-label">DJU Chauffage cumulés</div>
+          <div class="kpi-val" id="kpiDju" style="color:#c084fc;">0,0</div>
+          <div class="kpi-sub">Besoin de chauffage (Base <span id="lblBaseCh">18</span>°C)</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">DJF / DJC Froid cumulés</div>
+          <div class="kpi-val" id="kpiDjf" style="color:#38bdf8;">0,0</div>
+          <div class="kpi-sub">Besoin de rafraîchissement (Base <span id="lblBaseFr">21</span>°C)</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">DJT (Degrés Jours Totaux)</div>
+          <div class="kpi-val" id="kpiDjt" style="color:#10b981;">0,0</div>
+          <div class="kpi-sub">DJT = DJU + DJF (sollicitation thermique)</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Température moyenne période</div>
+          <div class="kpi-val" id="kpiTmoy">0,0 °C</div>
+          <div class="kpi-sub"><span id="kpiNbJours">0</span> jours analysés</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Relevés journaliers (Tmin / Tmax)</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="btn" onclick="addRow()">+ Ajouter un jour</button>
+          <button class="btn btn-secondary" onclick="toggleCsvBox()">Importer / Coller CSV</button>
+        </div>
+
+        <div id="csvBox" style="display:none; margin-bottom:12px;">
+          <label for="csvInput">Collez des lignes au format : Date;Tmin;Tmax (ex. 2026-12-01;2.5;8.0)</label>
+          <textarea id="csvInput" rows="4" style="width:100%; margin-top:5px;" placeholder="2026-12-01;2.0;7.5&#10;2026-12-02;1.0;6.0"></textarea>
+          <button class="btn" style="margin-top:6px;" onclick="importCsv()">Appliquer le CSV</button>
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Jour / Date</th>
+                <th>Tmin (°C)</th>
+                <th>Tmax (°C)</th>
+                <th>Tmoy</th>
+                <th>DJU</th>
+                <th>DJF</th>
+                <th>DJT</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="daysTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Visualisation thermique &amp; Degrés Jours</h2>
+        <div class="chart-wrap">
+          <svg id="chartDju" viewBox="0 0 560 270"></svg>
+          <div class="legend">
+            <span><i class="dot" style="background:#a855f7;"></i> DJU Chauffage</span>
+            <span><i class="dot" style="background:#38bdf8;"></i> DJF Climatisation</span>
+            <span><i class="dot" style="background:#f59e0b;"></i> Température moyenne (°C)</span>
+          </div>
+        </div>
+        <div class="info-box">
+          <strong>Lecture pédagogique :</strong> Lorsque <em>Tmoy &lt; Tbase chauffage</em>, le bâtiment a besoin de chauffage (<strong>DJU &gt; 0</strong>). Lorsque <em>Tmoy &gt; Tbase froid</em>, un besoin de climatisation apparaît (<strong>DJF &gt; 0</strong>). En mi-saison ou sur l'année complète, le <strong>DJT (DJU + DJF)</strong> mesure la sollicitation thermique globale subie par l'enveloppe et les systèmes CVC.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONGLET 2 : NORMALISATION CLIMATIQUE & DÉRIVE -->
+  <div id="tab2" class="panel">
+    <div class="card">
+      <h2>Normalisation climatique des consommations &amp; Détection de dérive</h2>
+      <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:14px;">
+        Comparez la consommation réelle d'une période à une référence en corrigeant l'effet de la rigueur climatique (DJU) et en isolant le talon non thermosensible.
+      </p>
+
+      <div class="grid-3">
+        <div class="kpi-box">
+          <h3>1. Caractéristiques du bâtiment</h3>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="surfaceBat">Surface chauffée (m²)</label>
+            <input type="number" id="surfaceBat" value="2500" oninput="calcNorm()">
+          </div>
+          <div class="field">
+            <label for="talonKwh">Talon non thermosensible / mois (kWh)</label>
+            <input type="number" id="talonKwh" value="4500" oninput="calcNorm()">
+          </div>
+        </div>
+
+        <div class="kpi-box">
+          <h3>2. Période de référence (Année N-1)</h3>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="consoRef">Consommation totale N-1 (kWh)</label>
+            <input type="number" id="consoRef" value="32000" oninput="calcNorm()">
+          </div>
+          <div class="field">
+            <label for="djuRef">DJU période N-1</label>
+            <input type="number" id="djuRef" value="380" oninput="calcNorm()">
+          </div>
+        </div>
+
+        <div class="kpi-box">
+          <h3>3. Période analysée (Année N)</h3>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="consoAct">Consommation réelle N (kWh)</label>
+            <input type="number" id="consoAct" value="36500" oninput="calcNorm()">
+          </div>
+          <div class="field">
+            <label for="djuAct">DJU période N</label>
+            <input type="number" id="djuAct" value="390" oninput="calcNorm()">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+        <button class="btn btn-secondary" onclick="loadNormScenario('hiverFroid')">Scénario A : Hiver plus froid mais bâtiment sobre</button>
+        <button class="btn btn-secondary" onclick="loadNormScenario('deriveGtb')">Scénario B : Dérive GTB (réduit de nuit coupé)</button>
+        <button class="btn btn-secondary" onclick="loadNormScenario('optimisation')">Scénario C : Gain réel après réglage loi d'eau</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Résultats ajustés du climat</h2>
+        <div class="grid-2">
+          <div class="kpi-box">
+            <div class="kpi-label">Écart brut (sans météo)</div>
+            <div class="kpi-val" id="resEcartBrut">+0,0 %</div>
+            <div class="kpi-sub" id="resDiffBrutKwh">0 kWh</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Écart corrigé du climat (DJU)</div>
+            <div class="kpi-val" id="resEcartNorm">+0,0 %</div>
+            <div class="kpi-sub" id="resDiffNormKwh">0 kWh à climat constant</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Signature thermique N-1 vs N</div>
+            <div class="kpi-val" id="resSlope" style="font-size:1.2rem;">0,0 vs 0,0</div>
+            <div class="kpi-sub">kWh chauffage / DJU (hors talon)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Ratio spécifique N</div>
+            <div class="kpi-val" id="resSpec" style="font-size:1.2rem;">0,00</div>
+            <div class="kpi-sub">Wh / (m²·DJU)</div>
+          </div>
+        </div>
+
+        <div id="normAlert" class="alert-box alert-ok">Analyse en cours...</div>
+      </div>
+
+      <div class="card">
+        <h2>Comparaison : Réel vs Attendu à climat équivalent</h2>
+        <div class="chart-wrap">
+          <svg id="chartNorm" viewBox="0 0 560 250"></svg>
+        </div>
+        <div class="info-box">
+          <strong>Formule de normalisation utilisée :</strong><br>
+          <code>Conso_attendue(N) = Talon + (Conso_N-1 - Talon) × (DJU_N / DJU_N-1)</code><br>
+          Séparer le <strong>talon</strong> (éclairage, bureautique, serveurs, ECS) de la part <strong>thermosensible</strong> évite de fausser le ratio kWh/DJU lorsque le climat varie fortement.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONGLET 3 : CAS PRATIQUES (10) & FORMULES -->
+  <div id="tab3" class="panel">
+    <!-- Bandeau de suivi en temps réel & Export -->
+    <div class="tracker-banner">
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:16px;">
+        <div>
+          <span class="brand-badge">Évaluation Interactive • 10 Exercices Progressifs</span>
+          <h2 style="font-size:1.22rem; color:#fff; margin-bottom:4px;">Atelier d'entraînement — 10 Cas Pratiques avec Corrections &amp; Export</h2>
+          <p style="font-size:0.88rem; color:var(--text-muted);">
+            Résolvez les 10 situations professionnelles CVC, vérifiez vos calculs étape par étape et téléchargez votre attestation/rapport de résultats.
+          </p>
+        </div>
+
+        <div class="kpi-box" style="min-width:210px; text-align:center;">
+          <div class="kpi-label">Score global validé</div>
+          <div class="kpi-val" id="scoreDisplay" style="color:#10b981;">0 / 10 validés</div>
+          <div class="kpi-sub" id="scoreSubDisplay">0 exercice tenté sur 10</div>
+        </div>
+      </div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="progressBar"></div>
+      </div>
+
+      <div class="form-row" style="margin-top:16px; margin-bottom:0;">
+        <div class="field" style="max-width:340px;">
+          <label for="learnerName">Nom / Prénom de l'apprenant (optionnel, affiché sur le rapport)</label>
+          <input type="text" id="learnerName" placeholder="Ex. Camille Dupont">
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+          <button class="btn btn-success" onclick="downloadResultsReport('html')">⬇ Télécharger mes résultats (.html)</button>
+          <button class="btn btn-secondary" onclick="downloadResultsReport('txt')">⬇ Télécharger version texte (.txt)</button>
+          <button class="btn btn-secondary" onclick="resetAllCases()">Réinitialiser les 10 cas</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conteneur dynamique des 10 cas pratiques -->
+    <div id="casesContainer"></div>
+
+    <!-- Encarts pédagogiques conservés en bas de page -->
+    <h2 style="font-size:1.15rem; color:#fff; margin: 28px 0 14px;">Fiches Mémo &amp; Formules de Référence</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h2>DJU Chauffage</h2>
+        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;">
+          Mesure l'écart cumulé entre la température extérieure moyenne et la température de référence intérieure sans chauffage (généralement <strong>18 °C</strong> en France, prenant en compte ~2 à 3 °C d'apports internes et solaires gratuits).
+        </p>
+        <div class="info-box">
+          <strong>Méthode Météo :</strong><br>
+          <code>Tmoy = (Tmin + Tmax) / 2</code><br>
+          <code>DJU = max(0 ; Tbase - Tmoy)</code>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>DJF / DJC Climatisation</h2>
+        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;">
+          Mesure les besoins de refroidissement d'un bâtiment tertiaire lorsque la température extérieure dépasse le seuil de confort (souvent <strong>21 °C</strong> ou <strong>24 °C</strong> selon l'inertie et les apports internes).
+        </p>
+        <div class="info-box">
+          <strong>Formule de base :</strong><br>
+          <code>DJF = max(0 ; Tmoy - Tbase_froid)</code><br>
+          Permet d'ajuster les consommations des groupes froid et CTA en été.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>DJT &amp; Protocole IPMVP</h2>
+        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:10px;">
+          Le <strong>DJT (Degrés Jours Totaux = DJU + DJF)</strong> synthétise sur l'année l'ensemble des contraintes chaud + froid d'un bâtiment équipé d'une pompe à chaleur réversible ou d'une thermofrigopompe.
+        </p>
+        <div class="info-box">
+          <strong>Usage IPMVP / CPE :</strong><br>
+          Les DJU et DJF servent de variables explicatives dans les modèles de régression énergétique (Option C) pour prouver les économies réelles à climat constant.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Différence entre Méthode Météo et Méthode Professionnelle (Costic)</h2>
+      <p style="font-size:0.9rem; color:var(--text-muted);">
+        Lorsque la température minimale passe sous <em>Tbase</em> mais que la maximale dépasse <em>Tbase</em> (journées ensoleillées d'intersaison), la méthode météo simple peut donner 0 DJU alors qu'un besoin de chauffage existe le matin. La méthode professionnelle (type Costic) pondère <em>Tmin</em> et <em>Tmax</em> autour de <em>Tbase</em> pour mieux refléter le fonctionnement réel des installations CVC. Vous pouvez basculer entre les deux méthodes dans l'onglet 1 pour observer l'écart !
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    DEXFORMA — Simulateur pédagogique d'exploitation énergétique des bâtiments tertiaires • Fichier HTML autonome
+  </footer>
+</div>
+
+<div id="toastMsg" class="toast-msg"></div>
+
+<script>
+  let rowsData = [
+    { date: 'Lun 01/12', tmin: 1.5, tmax: 7.5 },
+    { date: 'Mar 02/12', tmin: 0.5, tmax: 6.0 },
+    { date: 'Mer 03/12', tmin: 2.0, tmax: 8.5 },
+    { date: 'Jeu 04/12', tmin: -1.0, tmax: 4.5 },
+    { date: 'Ven 05/12', tmin: 3.0, tmax: 9.5 },
+    { date: 'Sam 06/12', tmin: 4.5, tmax: 11.0 },
+    { date: 'Dim 07/12', tmin: 2.5, tmax: 8.0 }
+  ];
+
+  // Définition complète des 10 cas pratiques progressifs
+  const practicalCases = [
+    {
+      id: 1,
+      level: 'Débutant',
+      levelClass: 'lvl-debutant',
+      theme: 'DJU Chauffage (Méthode Météo)',
+      title: 'Cas 1 — Calcul simple de DJU journaliers en hiver',
+      enonce: 'Sur une station météo de référence, on relève pour une journée d\'hiver : <strong>Tmin = 2 °C</strong> et <strong>Tmax = 10 °C</strong>. Avec une température de base chauffage fixée à <strong>18 °C</strong> et selon la méthode Météo classique, quelle est la valeur des <strong>DJU</strong> de cette journée ?',
+      unit: 'DJU',
+      expected: 12,
+      tolerance: 0.1,
+      simLoader: {
+        tab: 'tab1',
+        baseCh: 18,
+        baseFr: 21,
+        methode: 'meteo',
+        rows: [{ date: 'Cas 1 (Hiver)', tmin: 2, tmax: 10 }]
+      },
+      explanation: `
+        <strong>Formule (Méthode Météo) :</strong> <code>Tmoy = (Tmin + Tmax) / 2</code> puis <code>DJU = max(0 ; Tbase - Tmoy)</code><br>
+        <strong>Étape 1 :</strong> Température moyenne : <code>Tmoy = (2 + 10) / 2 = 6 °C</code><br>
+        <strong>Étape 2 :</strong> Écart à la base 18 °C : <code>DJU = 18 - 6 = 12 DJU</code>.
+      `
+    },
+    {
+      id: 2,
+      level: 'Débutant',
+      levelClass: 'lvl-debutant',
+      theme: 'Seuil de non-chauffage',
+      title: 'Cas 2 — Journée printanière douce sans besoin de chauffage',
+      enonce: 'Au printemps, une journée ensoleillée présente les relevés suivants : <strong>Tmin = 14 °C</strong> et <strong>Tmax = 24 °C</strong>. Avec une température de base chauffage de <strong>18 °C</strong> (méthode Météo), combien de <strong>DJU chauffage</strong> comptabilise-t-on ?',
+      unit: 'DJU',
+      expected: 0,
+      tolerance: 0.05,
+      simLoader: {
+        tab: 'tab1',
+        baseCh: 18,
+        baseFr: 21,
+        methode: 'meteo',
+        rows: [{ date: 'Cas 2 (Printemps)', tmin: 14, tmax: 24 }]
+      },
+      explanation: `
+        <strong>Étape 1 :</strong> Calcul de la moyenne journalière : <code>Tmoy = (14 + 24) / 2 = 19 °C</code>.<br>
+        <strong>Étape 2 :</strong> Comme <code>Tmoy (19 °C) > Tbase (18 °C)</code>, la différence <code>18 - 19 = -1</code> est négative.<br>
+        <strong>Conclusion :</strong> Par définition, un degré jour ne peut pas être négatif : <code>DJU = max(0 ; -1) = 0 DJU</code>.
+      `
+    },
+    {
+      id: 3,
+      level: 'Débutant',
+      levelClass: 'lvl-debutant',
+      theme: 'DJF / DJC Climatisation',
+      title: 'Cas 3 — Calcul des Degrés Jours Froid (DJF) en été',
+      enonce: 'Un immeuble de bureaux climatisé est suivi avec une température de base froid de <strong>21 °C</strong>. Lors d\'une journée chaude d\'été, on relève <strong>Tmin = 19 °C</strong> et <strong>Tmax = 31 °C</strong>. Calculez le nombre de <strong>DJF</strong> générés sur cette journée (méthode Météo).',
+      unit: 'DJF',
+      expected: 4,
+      tolerance: 0.1,
+      simLoader: {
+        tab: 'tab1',
+        baseCh: 18,
+        baseFr: 21,
+        methode: 'meteo',
+        rows: [{ date: 'Cas 3 (Été)', tmin: 19, tmax: 31 }]
+      },
+      explanation: `
+        <strong>Formule :</strong> <code>DJF = max(0 ; Tmoy - Tbase_froid)</code><br>
+        <strong>Étape 1 :</strong> <code>Tmoy = (19 + 31) / 2 = 25 °C</code>.<br>
+        <strong>Étape 2 :</strong> <code>DJF = 25 - 21 = 4 DJF</code> (besoin de rafraîchissement).
+      `
+    },
+    {
+      id: 4,
+      level: 'Intermédiaire',
+      levelClass: 'lvl-intermediaire',
+      theme: 'DJT — Degrés Jours Totaux',
+      title: 'Cas 4 — Sollicitation thermique globale (DJT) en intersaison sur 2 jours',
+      enonce: 'Un bâtiment équipé d\'une PAC réversible (Base Chauffage = <strong>18 °C</strong>, Base Froid = <strong>21 °C</strong>) subit deux journées contrastées en mai :<br>• <strong>Jour 1 :</strong> Tmin = 8 °C, Tmax = 16 °C<br>• <strong>Jour 2 :</strong> Tmin = 18 °C, Tmax = 30 °C<br>Calculez le cumul des <strong>Degrés Jours Totaux (DJT = DJU + DJF)</strong> sur ces 2 jours (méthode Météo).',
+      unit: 'DJT',
+      expected: 9,
+      tolerance: 0.1,
+      simLoader: {
+        tab: 'tab1',
+        baseCh: 18,
+        baseFr: 21,
+        methode: 'meteo',
+        rows: [
+          { date: 'Jour 1 (Frais)', tmin: 8, tmax: 16 },
+          { date: 'Jour 2 (Chaud)', tmin: 18, tmax: 30 }
+        ]
+      },
+      explanation: `
+        <strong>Jour 1 :</strong> <code>Tmoy = (8 + 16)/2 = 12 °C</code> → <code>DJU = 18 - 12 = 6</code> et <code>DJF = 0</code>.<br>
+        <strong>Jour 2 :</strong> <code>Tmoy = (18 + 30)/2 = 24 °C</code> → <code>DJU = 0</code> et <code>DJF = 24 - 21 = 3</code>.<br>
+        <strong>Cumul DJT :</strong> <code>DJT = DJU_total + DJF_total = 6 + 3 = 9 DJT</code>.
+      `
+    },
+    {
+      id: 5,
+      level: 'Intermédiaire',
+      levelClass: 'lvl-intermediaire',
+      theme: 'Méthode Professionnelle (Costic)',
+      title: 'Cas 5 — Calcul DJU selon la méthode Professionnelle (Costic)',
+      enonce: 'En intersaison, la température encadre la base de chauffage (<strong>Tbase = 18 °C</strong>) avec <strong>Tmin = 12 °C</strong> et <strong>Tmax = 22 °C</strong>. Alors que la méthode Météo donnerait 1 DJU, quelle valeur obtient-on avec la <strong>méthode Professionnelle (Costic)</strong> ? <em>(Rappel : quand Tmin &lt; Tbase &lt; Tmax, DJU = (Tbase - Tmin)² / [2 × (Tmax - Tmin)])</em>',
+      unit: 'DJU',
+      expected: 1.8,
+      tolerance: 0.1,
+      simLoader: {
+        tab: 'tab1',
+        baseCh: 18,
+        baseFr: 21,
+        methode: 'costic',
+        rows: [{ date: 'Cas 5 (Costic)', tmin: 12, tmax: 22 }]
+      },
+      explanation: `
+        <strong>Condition vérifiée :</strong> <code>Tmin (12) < Tbase (18) < Tmax (22)</code>.<br>
+        <strong>Application de la formule Costic :</strong><br>
+        <code>DJU = (18 - 12)² / [2 × (22 - 12)] = 6² / (2 × 10) = 36 / 20 = 1,8 DJU</code>.<br>
+        Cette méthode reflète mieux le relancement matinal du chauffage avant le réchauffement diurne.
+      `
+    },
+    {
+      id: 6,
+      level: 'Intermédiaire',
+      levelClass: 'lvl-intermediaire',
+      theme: 'Normalisation sans talon',
+      title: 'Cas 6 — Consommation attendue à climat constant (sans talon)',
+      enonce: 'Une chaufferie dédiée exclusivement au chauffage (talon = <strong>0 kWh</strong>) a consommé <strong>20 000 kWh</strong> en janvier N-1 pour <strong>400 DJU</strong>. En janvier N, l\'hiver est plus rigoureux avec <strong>460 DJU</strong>. Quelle est la <strong>consommation attendue en janvier N</strong> à performance constante ?',
+      unit: 'kWh',
+      expected: 23000,
+      tolerance: 230,
+      simLoader: {
+        tab: 'tab2',
+        surf: 1500,
+        talon: 0,
+        cRef: 20000,
+        dRef: 400,
+        cAct: 23000,
+        dAct: 460
+      },
+      explanation: `
+        <strong>Formule (sans talon) :</strong> <code>Conso_attendue(N) = Conso_N-1 × (DJU_N / DJU_N-1)</code><br>
+        <strong>Calcul :</strong> <code>20 000 × (460 / 400) = 20 000 × 1,15 = 23 000 kWh</code>.<br>
+        L'augmentation de +15 % des DJU justifie mécaniquement +3 000 kWh.
+      `
+    },
+    {
+      id: 7,
+      level: 'Intermédiaire',
+      levelClass: 'lvl-intermediaire',
+      theme: 'Normalisation avec talon',
+      title: 'Cas 7 — Consommation attendue avec talon non thermosensible',
+      enonce: 'Un bâtiment tertiaire tout-électrique a consommé <strong>34 500 kWh</strong> en février N-1 (<strong>300 DJU</strong>), dont un <strong>talon non thermosensible de 4 500 kWh</strong> (éclairage, serveurs, bureautique). En février N, on relève <strong>350 DJU</strong>. Quelle est la <strong>consommation totale attendue en février N</strong> ?',
+      unit: 'kWh',
+      expected: 39500,
+      tolerance: 395,
+      simLoader: {
+        tab: 'tab2',
+        surf: 2500,
+        talon: 4500,
+        cRef: 34500,
+        dRef: 300,
+        cAct: 39500,
+        dAct: 350
+      },
+      explanation: `
+        <strong>Étape 1 — Isoler la part chauffage N-1 :</strong> <code>34 500 - 4 500 = 30 000 kWh</code>.<br>
+        <strong>Étape 2 — Ajuster la part chauffage aux DJU N :</strong> <code>30 000 × (350 / 300) = 35 000 kWh</code>.<br>
+        <strong>Étape 3 — Réintégrer le talon :</strong> <code>Conso_attendue(N) = 4 500 + 35 000 = 39 500 kWh</code>.
+      `
+    },
+    {
+      id: 8,
+      level: 'Avancé',
+      levelClass: 'lvl-avance',
+      theme: 'Détection de dérive GTB',
+      title: 'Cas 8 — Calcul de l\'écart normalisé (%) et diagnostic de dérive',
+      enonce: 'Dans le prolongement du cas précédent, la consommation attendue à climat constant est de <strong>39 500 kWh</strong>, mais le compteur affiche une consommation réelle de <strong>44 240 kWh</strong> (suite à une dérogation horaire laissant le chauffage actif le week-end). Calculez l\'<strong>écart relatif normalisé en %</strong> par rapport à la consommation attendue.',
+      unit: '%',
+      expected: 12,
+      tolerance: 0.2,
+      simLoader: {
+        tab: 'tab2',
+        surf: 2500,
+        talon: 4500,
+        cRef: 34500,
+        dRef: 300,
+        cAct: 44240,
+        dAct: 350
+      },
+      explanation: `
+        <strong>Étape 1 — Surconsommation en kWh :</strong> <code>44 240 - 39 500 = +4 740 kWh</code>.<br>
+        <strong>Étape 2 — Écart relatif normalisé :</strong> <code>(4 740 / 39 500) × 100 = +12,0 %</code>.<br>
+        <strong>Diagnostic :</strong> Un écart supérieur à +8 % à climat constant révèle une dérive significative (ici coupure du réduit de nuit/week-end sur la GTB).
+      `
+    },
+    {
+      id: 9,
+      level: 'Avancé',
+      levelClass: 'lvl-avance',
+      theme: 'Signature thermique & Ratio spécifique',
+      title: 'Cas 9 — Ratio spécifique de chauffage en Wh/(m²·DJU)',
+      enonce: 'Un collège d\'une surface chauffée de <strong>2 000 m²</strong> présente une consommation dédiée au chauffage (hors talon) de <strong>36 000 kWh</strong> sur une période comptant <strong>450 DJU</strong> (soit une pente de signature thermique de 80 kWh/DJU). Calculez son <strong>ratio spécifique de chauffage en Wh/(m²·DJU)</strong>.',
+      unit: 'Wh/(m²·DJU)',
+      expected: 40,
+      tolerance: 0.5,
+      simLoader: {
+        tab: 'tab2',
+        surf: 2000,
+        talon: 4000,
+        cRef: 40000,
+        dRef: 450,
+        cAct: 40000,
+        dAct: 450
+      },
+      explanation: `
+        <strong>Étape 1 — Convertir la part chauffage en Wh :</strong> <code>36 000 kWh × 1 000 = 36 000 000 Wh</code>.<br>
+        <strong>Étape 2 — Diviser par la surface et les DJU :</strong><br>
+        <code>Ratio = 36 000 000 / (2 000 m² × 450 DJU) = 36 000 000 / 900 000 = 40 Wh/(m²·DJU)</code>.<br>
+        <em>Astuce :</em> On peut aussi diviser la pente (80 kWh/DJU = 80 000 Wh/DJU) par 2 000 m² = 40 Wh/(m²·DJU).
+      `
+    },
+    {
+      id: 10,
+      level: 'Avancé',
+      levelClass: 'lvl-avance',
+      theme: 'Bilan CPE / Protocole IPMVP',
+      title: 'Cas 10 — Économie réelle vérifiée après action de performance énergétique',
+      enonce: 'Dans le cadre d\'un Contrat de Performance Énergétique (CPE), un bâtiment (talon = <strong>5 000 kWh</strong>) avait consommé <strong>55 000 kWh</strong> en référence N-1 pour <strong>500 DJU</strong>. Après équilibrage hydraulique et réglage de la loi d\'eau en année N (<strong>480 DJU</strong>), le compteur réel affiche <strong>45 000 kWh</strong>. Quelle est l\'<strong>économie réelle réalisée à climat constant</strong> (en kWh) ?',
+      unit: 'kWh',
+      expected: 8000,
+      tolerance: 80,
+      simLoader: {
+        tab: 'tab2',
+        surf: 3000,
+        talon: 5000,
+        cRef: 55000,
+        dRef: 500,
+        cAct: 45000,
+        dAct: 480
+      },
+      explanation: `
+        <strong>Étape 1 — Part chauffage N-1 :</strong> <code>55 000 - 5 000 = 50 000 kWh</code>.<br>
+        <strong>Étape 2 — Consommation attendue en N (à 480 DJU) :</strong><br>
+        <code>Conso_attendue = 5 000 + 50 000 × (480 / 500) = 5 000 + 48 000 = 53 000 kWh</code>.<br>
+        <strong>Étape 3 — Économie réelle vérifiée (IPMVP) :</strong><br>
+        <code>Économie = Conso_attendue - Conso_réelle = 53 000 - 45 000 = 8 000 kWh</code> (soit -15,1 % à climat constant !).
+      `
+    }
+  ];
+
+  // État des réponses de l'apprenant pour chaque cas pratique
+  let caseStates = {};
+  practicalCases.forEach(c => {
+    caseStates[c.id] = {
+      userAnswer: '',
+      status: 'pending', // 'pending' | 'valid' | 'wrong'
+      showCorrection: false
+    };
+  });
+
+  // Notification discrète (remplace alert())
+  function showToast(msg) {
+    const el = document.getElementById('toastMsg');
+    el.textContent = msg;
+    el.classList.add('visible');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+      el.classList.remove('visible');
+    }, 3200);
+  }
+
+  // Bascule entre les onglets principaux du simulateur
+  function switchTab(tabId, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    if (btn) {
+      btn.classList.add('active');
+    } else {
+      const targetBtn = document.getElementById('btn-' + tabId);
+      if (targetBtn) targetBtn.classList.add('active');
+    }
+  }
+
+  // Calcule Tmoy, DJU, DJF et DJT pour une journée donnée
+  function calcDayValues(tmin, tmax, baseCh, baseFr, methode) {
+    const tmoy = (tmin + tmax) / 2;
+    let dju = 0;
+    let djf = 0;
+
+    if (methode === 'meteo') {
+      dju = Math.max(0, baseCh - tmoy);
+      djf = Math.max(0, tmoy - baseFr);
+    } else {
+      if (tmax <= baseCh) {
+        dju = baseCh - tmoy;
+      } else if (tmin < baseCh && tmax > baseCh) {
+        const amp = tmax - tmin;
+        dju = amp > 0 ? Math.pow(baseCh - tmin, 2) / (2 * amp) : 0;
+      }
+      if (tmin >= baseFr) {
+        djf = tmoy - baseFr;
+      } else if (tmax > baseFr && tmin < baseFr) {
+        const amp = tmax - tmin;
+        djf = amp > 0 ? Math.pow(tmax - baseFr, 2) / (2 * amp) : 0;
+      }
+    }
+    return { tmoy, dju, djf, djt: dju + djf };
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('daysTableBody');
+    const baseCh = parseFloat(document.getElementById('baseChauffage').value) || 18;
+    const baseFr = parseFloat(document.getElementById('baseFroid').value) || 21;
+    const methode = document.getElementById('methodeCalc').value;
+
+    tbody.innerHTML = '';
+    rowsData.forEach((r, idx) => {
+      const res = calcDayValues(r.tmin, r.tmax, baseCh, baseFr, methode);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input type="text" value="${r.date}" onchange="updateRow(${idx}, 'date', this.value)"></td>
+        <td><input type="number" step="0.5" value="${r.tmin}" onchange="updateRow(${idx}, 'tmin', parseFloat(this.value))"></td>
+        <td><input type="number" step="0.5" value="${r.tmax}" onchange="updateRow(${idx}, 'tmax', parseFloat(this.value))"></td>
+        <td>${res.tmoy.toFixed(1)} °C</td>
+        <td style="color:#c084fc; font-weight:600;">${res.dju.toFixed(1)}</td>
+        <td style="color:#38bdf8; font-weight:600;">${res.djf.toFixed(1)}</td>
+        <td style="color:#10b981; font-weight:600;">${res.djt.toFixed(1)}</td>
+        <td><button class="btn btn-danger" onclick="removeRow(${idx})">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function updateRow(idx, field, val) {
+    if (field !== 'date' && isNaN(val)) val = 0;
+    rowsData[idx][field] = val;
+    recalcAll();
+  }
+
+  function addRow() {
+    rowsData.push({ date: `Jour ${rowsData.length + 1}`, tmin: 4.0, tmax: 11.0 });
+    recalcAll();
+  }
+
+  function removeRow(idx) {
+    if (rowsData.length <= 1) return;
+    rowsData.splice(idx, 1);
+    recalcAll();
+  }
+
+  function toggleCsvBox() {
+    const box = document.getElementById('csvBox');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function importCsv() {
+    const raw = document.getElementById('csvInput').value.trim();
+    if (!raw) return;
+    const lines = raw.split(/\r?\n/);
+    const parsed = [];
+    lines.forEach(line => {
+      const parts = line.split(/[;,\t]+/);
+      if (parts.length >= 3) {
+        const tmin = parseFloat(parts[1].replace(',', '.'));
+        const tmax = parseFloat(parts[2].replace(',', '.'));
+        if (!isNaN(tmin) && !isNaN(tmax)) {
+          parsed.push({ date: parts[0].trim(), tmin, tmax });
+        }
+      }
+    });
+    if (parsed.length > 0) {
+      rowsData = parsed;
+      recalcAll();
+      document.getElementById('csvBox').style.display = 'none';
+    }
+  }
+
+  function loadPreset(type) {
+    if (type === 'hiver') {
+      rowsData = [
+        { date: 'Lun 01/12', tmin: 1.5, tmax: 7.5 },
+        { date: 'Mar 02/12', tmin: 0.5, tmax: 6.0 },
+        { date: 'Mer 03/12', tmin: 2.0, tmax: 8.5 },
+        { date: 'Jeu 04/12', tmin: -1.0, tmax: 4.5 },
+        { date: 'Ven 05/12', tmin: 3.0, tmax: 9.5 },
+        { date: 'Sam 06/12', tmin: 4.5, tmax: 11.0 },
+        { date: 'Dim 07/12', tmin: 2.5, tmax: 8.0 }
+      ];
+    } else if (type === 'intersaison') {
+      rowsData = [
+        { date: 'Lun 11/05', tmin: 8.0, tmax: 20.0 },
+        { date: 'Mar 12/05', tmin: 9.5, tmax: 23.5 },
+        { date: 'Mer 13/05', tmin: 11.0, tmax: 26.0 },
+        { date: 'Jeu 14/05', tmin: 12.5, tmax: 27.5 },
+        { date: 'Ven 15/05', tmin: 7.5, tmax: 17.0 },
+        { date: 'Sam 16/05', tmin: 6.5, tmax: 16.0 },
+        { date: 'Dim 17/05', tmin: 9.0, tmax: 21.5 }
+      ];
+    } else if (type === 'ete') {
+      rowsData = [
+        { date: 'Lun 13/07', tmin: 18.0, tmax: 31.0 },
+        { date: 'Mar 14/07', tmin: 19.5, tmax: 33.5 },
+        { date: 'Mer 15/07', tmin: 21.0, tmax: 35.0 },
+        { date: 'Jeu 16/07', tmin: 20.0, tmax: 32.0 },
+        { date: 'Ven 17/07', tmin: 17.5, tmax: 28.0 },
+        { date: 'Sam 18/07', tmin: 16.5, tmax: 26.5 },
+        { date: 'Dim 19/07', tmin: 18.5, tmax: 30.0 }
+      ];
+    }
+    recalcAll();
+  }
+
+  function drawDjuChart(computed) {
+    const svg = document.getElementById('chartDju');
+    const W = 560, H = 270;
+    const padL = 42, padR = 42, padT = 22, padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const maxDj = Math.max(20, ...computed.map(d => Math.max(d.dju, d.djf))) * 1.15;
+    const minT = Math.min(0, ...computed.map(d => d.tmoy)) - 2;
+    const maxT = Math.max(25, ...computed.map(d => d.tmoy)) + 3;
+
+    let html = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const valDj = (maxDj * (4 - i)) / 4;
+      const valTemp = minT + ((maxT - minT) * (4 - i)) / 4;
+      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(168,85,247,0.16)" stroke-dasharray="3,3"/>`;
+      html += `<text x="${padL - 6}" y="${y + 4}" fill="#c4b5fd" font-size="10" text-anchor="end">${valDj.toFixed(0)}</text>`;
+      html += `<text x="${W - padR + 6}" y="${y + 4}" fill="#fbbf24" font-size="10" text-anchor="start">${valTemp.toFixed(0)}°</text>`;
+    }
+
+    const step = plotW / computed.length;
+    const barW = Math.min(22, step * 0.34);
+    let tempPoints = [];
+
+    computed.forEach((d, i) => {
+      const cx = padL + step * i + step / 2;
+      const hDju = (d.dju / maxDj) * plotH;
+      const hDjf = (d.djf / maxDj) * plotH;
+
+      if (d.dju > 0) {
+        html += `<rect x="${cx - barW - 1}" y="${padT + plotH - hDju}" width="${barW}" height="${hDju}" rx="3" fill="#a855f7" opacity="0.88"/>`;
+      }
+      if (d.djf > 0) {
+        html += `<rect x="${cx + 1}" y="${padT + plotH - hDjf}" width="${barW}" height="${hDjf}" rx="3" fill="#38bdf8" opacity="0.88"/>`;
+      }
+
+      const yTemp = padT + plotH - ((d.tmoy - minT) / (maxT - minT)) * plotH;
+      tempPoints.push(`${cx},${yTemp}`);
+
+      const shortLbl = d.date.length > 7 ? d.date.slice(0, 7) : d.date;
+      html += `<text x="${cx}" y="${H - 16}" fill="#9ca3af" font-size="10" text-anchor="middle">${shortLbl}</text>`;
+    });
+
+    if (tempPoints.length > 1) {
+      html += `<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${tempPoints.join(' ')}"/>`;
+    }
+    tempPoints.forEach(pt => {
+      const [x, y] = pt.split(',');
+      html += `<circle cx="${x}" cy="${y}" r="3.8" fill="#f59e0b" stroke="#0f0718" stroke-width="1.5"/>`;
+    });
+
+    svg.innerHTML = html;
+  }
+
+  function recalcAll() {
+    renderTable();
+    const baseCh = parseFloat(document.getElementById('baseChauffage').value) || 18;
+    const baseFr = parseFloat(document.getElementById('baseFroid').value) || 21;
+    const methode = document.getElementById('methodeCalc').value;
+
+    document.getElementById('lblBaseCh').textContent = baseCh;
+    document.getElementById('lblBaseFr').textContent = baseFr;
+
+    let sumDju = 0, sumDjf = 0, sumTmoy = 0;
+    const computed = rowsData.map(r => {
+      const c = calcDayValues(r.tmin, r.tmax, baseCh, baseFr, methode);
+      sumDju += c.dju;
+      sumDjf += c.djf;
+      sumTmoy += c.tmoy;
+      return { ...r, ...c };
+    });
+
+    document.getElementById('kpiDju').textContent = sumDju.toFixed(1);
+    document.getElementById('kpiDjf').textContent = sumDjf.toFixed(1);
+    document.getElementById('kpiDjt').textContent = (sumDju + sumDjf).toFixed(1);
+    document.getElementById('kpiTmoy').textContent = (sumTmoy / computed.length).toFixed(1) + ' °C';
+    document.getElementById('kpiNbJours').textContent = computed.length;
+
+    drawDjuChart(computed);
+  }
+
+  function loadNormScenario(sc) {
+    if (sc === 'hiverFroid') {
+      document.getElementById('surfaceBat').value = 2500;
+      document.getElementById('talonKwh').value = 4500;
+      document.getElementById('consoRef').value = 30000;
+      document.getElementById('djuRef').value = 340;
+      document.getElementById('consoAct').value = 34800;
+      document.getElementById('djuAct').value = 415;
+    } else if (sc === 'deriveGtb') {
+      document.getElementById('surfaceBat').value = 2500;
+      document.getElementById('talonKwh').value = 4500;
+      document.getElementById('consoRef').value = 32000;
+      document.getElementById('djuRef').value = 380;
+      document.getElementById('consoAct').value = 38900;
+      document.getElementById('djuAct').value = 385;
+    } else if (sc === 'optimisation') {
+      document.getElementById('surfaceBat').value = 2500;
+      document.getElementById('talonKwh').value = 4500;
+      document.getElementById('consoRef').value = 34000;
+      document.getElementById('djuRef').value = 390;
+      document.getElementById('consoAct').value = 29200;
+      document.getElementById('djuAct').value = 400;
+    }
+    calcNorm();
+  }
+
+  // Normalise la consommation à climat constant et évalue la dérive énergétique
+  function calcNorm() {
+    const surf = Math.max(1, parseFloat(document.getElementById('surfaceBat').value) || 2500);
+    const talon = Math.max(0, parseFloat(document.getElementById('talonKwh').value) || 0);
+    const cRef = Math.max(1, parseFloat(document.getElementById('consoRef').value) || 1);
+    const dRef = Math.max(1, parseFloat(document.getElementById('djuRef').value) || 1);
+    const cAct = Math.max(0, parseFloat(document.getElementById('consoAct').value) || 0);
+    const dAct = Math.max(1, parseFloat(document.getElementById('djuAct').value) || 1);
+
+    const diffBrut = cAct - cRef;
+    const pctBrut = (diffBrut / cRef) * 100;
+
+    const partChauffRef = Math.max(0, cRef - talon);
+    const partChauffAct = Math.max(0, cAct - talon);
+    const consoAttendue = talon + partChauffRef * (dAct / dRef);
+
+    const diffNorm = cAct - consoAttendue;
+    const pctNorm = (diffNorm / consoAttendue) * 100;
+
+    const slopeRef = partChauffRef / dRef;
+    const slopeAct = partChauffAct / dAct;
+    const whM2Dju = (partChauffAct * 1000) / (surf * dAct);
+
+    const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' %';
+    const fmtKwh = v => (v >= 0 ? '+' : '') + Math.round(v).toLocaleString('fr-FR') + ' kWh';
+
+    document.getElementById('resEcartBrut').textContent = fmtPct(pctBrut);
+    document.getElementById('resDiffBrutKwh').textContent = fmtKwh(diffBrut) + ' vs N-1';
+    document.getElementById('resEcartNorm').textContent = fmtPct(pctNorm);
+    document.getElementById('resDiffNormKwh').textContent = fmtKwh(diffNorm) + ' à climat constant';
+    document.getElementById('resSlope').textContent = `${slopeRef.toFixed(1)} vs ${slopeAct.toFixed(1)}`;
+    document.getElementById('resSpec').textContent = whM2Dju.toFixed(2);
+
+    const alertEl = document.getElementById('normAlert');
+    if (pctNorm > 8) {
+      alertEl.className = 'alert-box alert-bad';
+      alertEl.innerHTML = `<strong>Dérive énergétique significative (${fmtPct(pctNorm)}) :</strong> À climat constant, le bâtiment consomme <strong>${Math.round(diffNorm).toLocaleString('fr-FR')} kWh</strong> de trop. Vérifiez en priorité la programmation horaire GTB (réduit de nuit/week-end), la loi d'eau ou un blocage de vanne 3 voies.`;
+    } else if (pctNorm < -5) {
+      alertEl.className = 'alert-box alert-ok';
+      alertEl.innerHTML = `<strong>Performance améliorée (${fmtPct(pctNorm)}) :</strong> À rigueur climatique égale, vous économisez <strong>${Math.abs(Math.round(diffNorm)).toLocaleString('fr-FR')} kWh</strong> par rapport à la référence N-1.`;
+    } else {
+      alertEl.className = 'alert-box alert-warn';
+      alertEl.innerHTML = `<strong>Consommation conforme à la référence (${fmtPct(pctNorm)}) :</strong> L'écart constaté au compteur (${fmtPct(pctBrut)}) s'explique essentiellement par la variation météorologique entre les deux périodes.`;
+    }
+
+    drawNormChart(cRef, consoAttendue, cAct, talon);
+  }
+
+  function drawNormChart(cRef, consoAttendue, cAct, talon) {
+    const svg = document.getElementById('chartNorm');
+    const W = 560, H = 250;
+    const padL = 62, padR = 24, padT = 24, padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxVal = Math.max(cRef, consoAttendue, cAct, 1000) * 1.18;
+
+    let html = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const v = (maxVal * (4 - i)) / 4;
+      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(168,85,247,0.16)" stroke-dasharray="3,3"/>`;
+      html += `<text x="${padL - 8}" y="${y + 4}" fill="#c4b5fd" font-size="10" text-anchor="end">${Math.round(v).toLocaleString('fr-FR')}</text>`;
+    }
+
+    const bars = [
+      { label: 'Réf. N-1 (réel)', val: cRef, color: '#6b21a8' },
+      { label: 'Attendu N (ajusté DJU)', val: consoAttendue, color: '#38bdf8' },
+      { label: 'Réel N (compteur)', val: cAct, color: cAct > consoAttendue * 1.08 ? '#f43f5e' : '#10b981' }
+    ];
+
+    const colW = plotW / 3;
+    const barW = 68;
+
+    bars.forEach((b, i) => {
+      const cx = padL + colW * i + colW / 2;
+      const hTotal = (b.val / maxVal) * plotH;
+      const hTalon = Math.min(hTotal, (talon / maxVal) * plotH);
+      const yTop = padT + plotH - hTotal;
+
+      html += `<rect x="${cx - barW / 2}" y="${yTop}" width="${barW}" height="${hTotal}" rx="6" fill="${b.color}" opacity="0.88"/>`;
+      if (hTalon > 4) {
+        html += `<rect x="${cx - barW / 2}" y="${padT + plotH - hTalon}" width="${barW}" height="${hTalon}" rx="4" fill="#1e1b4b" opacity="0.65"/>`;
+      }
+      html += `<text x="${cx}" y="${yTop - 7}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">${Math.round(b.val).toLocaleString('fr-FR')} kWh</text>`;
+      html += `<text x="${cx}" y="${H - 16}" fill="#e9d5ff" font-size="10.5" text-anchor="middle">${b.label}</text>`;
+    });
+
+    svg.innerHTML = html;
+  }
+
+  /* =========================================================================
+     GESTION DE L'ATELIER DES 10 CAS PRATIQUES, CORRECTIONS & EXPORT
+     ========================================================================= */
+
+  function renderCases() {
+    const container = document.getElementById('casesContainer');
+    container.innerHTML = '';
+
+    practicalCases.forEach(c => {
+      const st = caseStates[c.id];
+      const cardClass = st.status === 'valid' ? 'status-valid' : (st.status === 'wrong' ? 'status-wrong' : '');
+      const statusBadge = st.status === 'valid'
+        ? '<span class="badge-status st-valid">✓ Validé</span>'
+        : (st.status === 'wrong'
+          ? '<span class="badge-status st-wrong">✕ À revoir</span>'
+          : '<span class="badge-status st-pending">Non répondu</span>');
+
+      let corrClass = 'corr-info';
+      let corrHeader = '<strong>Correction détaillée :</strong>';
+      if (st.status === 'valid') {
+        corrClass = 'corr-ok';
+        corrHeader = `<strong>✓ Bravo ! Réponse exacte (${c.expected.toLocaleString('fr-FR')} ${c.unit}).</strong>`;
+      } else if (st.status === 'wrong') {
+        corrClass = 'corr-bad';
+        corrHeader = `<strong>✕ Réponse incorrecte. La réponse attendue est ${c.expected.toLocaleString('fr-FR')} ${c.unit}.</strong>`;
+      }
+
+      const card = document.createElement('div');
+      card.className = `case-card ${cardClass}`;
+      card.id = `case-card-${c.id}`;
+      card.innerHTML = `
+        <div class="case-header">
+          <div class="case-badges">
+            <span class="badge-level ${c.levelClass}">${c.level}</span>
+            <span class="badge-theme">${c.theme}</span>
+          </div>
+          ${statusBadge}
+        </div>
+        <h3 style="font-size:1.05rem; color:#ffffff; margin-bottom:10px;">${c.title}</h3>
+        <div class="case-enonce">${c.enonce}</div>
+        <div class="case-actions">
+          <div class="answer-group">
+            <input type="text" id="input-case-${c.id}" value="${st.userAnswer}" placeholder="Votre résultat..."
+              oninput="handleCaseInput(${c.id}, this.value)"
+              onkeydown="if(event.key==='Enter') verifyCase(${c.id})">
+            <span class="answer-unit">${c.unit}</span>
+          </div>
+          <button class="btn" onclick="verifyCase(${c.id})">Vérifier ma réponse</button>
+          <button class="btn btn-secondary" onclick="toggleCaseCorrection(${c.id})">
+            ${st.showCorrection ? 'Masquer la correction' : 'Afficher la correction'}
+          </button>
+          <button class="btn btn-secondary" onclick="loadCaseIntoSimulator(${c.id})" title="Pré-remplir les calculateurs avec les valeurs de cet exercice">
+            ⚡ Charger ces données dans le simulateur
+          </button>
+        </div>
+        <div class="correction-panel ${corrClass} ${st.showCorrection ? 'show' : ''}">
+          ${corrHeader}
+          <div style="margin-top:8px; line-height:1.55;">${c.explanation}</div>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+
+    updateScoreTracker();
+  }
+
+  function handleCaseInput(id, val) {
+    caseStates[id].userAnswer = val;
+  }
+
+  function verifyCase(id) {
+    const c = practicalCases.find(item => item.id === id);
+    const raw = (caseStates[id].userAnswer || '').toString().trim().replace(/\s+/g, '').replace(',', '.');
+    if (raw === '') {
+      showToast('Veuillez saisir une valeur numérique avant de vérifier.');
+      return;
+    }
+
+    const numVal = parseFloat(raw);
+    if (isNaN(numVal)) {
+      showToast('Format invalide : saisissez uniquement un nombre (ex. 12 ou 1.8).');
+      return;
+    }
+
+    const diff = Math.abs(numVal - c.expected);
+    const isCorrect = diff <= c.tolerance;
+
+    caseStates[id].status = isCorrect ? 'valid' : 'wrong';
+    caseStates[id].showCorrection = true;
+    renderCases();
+
+    if (isCorrect) {
+      showToast(`Cas ${id} validé !`);
+    } else {
+      showToast(`Cas ${id} incorrect — consultez la correction détaillée.`);
+    }
+  }
+
+  function toggleCaseCorrection(id) {
+    caseStates[id].showCorrection = !caseStates[id].showCorrection;
+    renderCases();
+  }
+
+  function loadCaseIntoSimulator(id) {
+    const c = practicalCases.find(item => item.id === id);
+    if (!c || !c.simLoader) return;
+
+    const cfg = c.simLoader;
+    if (cfg.tab === 'tab1') {
+      document.getElementById('baseChauffage').value = cfg.baseCh;
+      document.getElementById('baseFroid').value = cfg.baseFr;
+      document.getElementById('methodeCalc').value = cfg.methode;
+      rowsData = JSON.parse(JSON.stringify(cfg.rows));
+      recalcAll();
+      switchTab('tab1');
+      showToast(`Données du Cas ${id} chargées dans le Calculateur DJU/DJF/DJT.`);
+    } else if (cfg.tab === 'tab2') {
+      document.getElementById('surfaceBat').value = cfg.surf;
+      document.getElementById('talonKwh').value = cfg.talon;
+      document.getElementById('consoRef').value = cfg.cRef;
+      document.getElementById('djuRef').value = cfg.dRef;
+      document.getElementById('consoAct').value = cfg.cAct;
+      document.getElementById('djuAct').value = cfg.dAct;
+      calcNorm();
+      switchTab('tab2');
+      showToast(`Données du Cas ${id} chargées dans l'onglet Normalisation Climatique.`);
+    }
+  }
+
+  function updateScoreTracker() {
+    let validCount = 0;
+    let attemptedCount = 0;
+    practicalCases.forEach(c => {
+      const st = caseStates[c.id];
+      if (st.status === 'valid') validCount++;
+      if (st.status === 'valid' || st.status === 'wrong') attemptedCount++;
+    });
+
+    document.getElementById('scoreDisplay').textContent = `${validCount} / ${practicalCases.length} validés`;
+    document.getElementById('scoreSubDisplay').textContent = `${attemptedCount} exercice${attemptedCount > 1 ? 's' : ''} tenté${attemptedCount > 1 ? 's' : ''} sur ${practicalCases.length}`;
+    document.getElementById('progressBar').style.width = `${(validCount / practicalCases.length) * 100}%`;
+  }
+
+  function resetAllCases() {
+    practicalCases.forEach(c => {
+      caseStates[c.id] = {
+        userAnswer: '',
+        status: 'pending',
+        showCorrection: false
+      };
+    });
+    renderCases();
+    showToast('Les 10 cas pratiques ont été réinitialisés.');
+  }
+
+  function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html.replace(/<br\s*\/?>/gi, '\n');
+    return (tmp.textContent || tmp.innerText || '').trim();
+  }
+
+  // Génération et téléchargement immédiat du bilan complet (.html ou .txt)
+  function downloadResultsReport(format) {
+    const learnerInput = document.getElementById('learnerName').value.trim();
+    const learnerDisplay = learnerInput !== '' ? learnerInput : 'Apprenant (non renseigné)';
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+
+    let validCount = 0;
+    practicalCases.forEach(c => {
+      if (caseStates[c.id].status === 'valid') validCount++;
+    });
+
+    let content = '';
+    let mimeType = 'text/plain;charset=utf-8';
+    let ext = 'txt';
+
+    if (format === 'txt') {
+      const lines = [
+        '====================================================================',
+        'DEXFORMA — RAPPORT DE RÉSULTATS : CAS PRATIQUES DJU / DJF / DJT',
+        '====================================================================',
+        `Apprenant : ${learnerDisplay}`,
+        `Date d'édition : ${dateStr}`,
+        `Score obtenu : ${validCount} / ${practicalCases.length} cas validés (${Math.round((validCount / practicalCases.length) * 100)} %)`,
+        '====================================================================\n'
+      ];
+
+      practicalCases.forEach(c => {
+        const st = caseStates[c.id];
+        const statusLabel = st.status === 'valid' ? 'VALIDÉ' : (st.status === 'wrong' ? 'À REVOIR' : 'NON RÉPONDU');
+        const userAns = st.userAnswer.trim() !== '' ? `${st.userAnswer.trim()} ${c.unit}` : 'Aucune réponse saisie';
+
+        lines.push(`--------------------------------------------------------------------`);
+        lines.push(`${c.title} [${c.level} — ${c.theme}]`);
+        lines.push(`Statut : ${statusLabel}`);
+        lines.push(`Énoncé :\n${stripHtml(c.enonce)}`);
+        lines.push(`Votre réponse : ${userAns}`);
+        lines.push(`Réponse attendue : ${c.expected.toLocaleString('fr-FR')} ${c.unit}`);
+        lines.push(`Correction détaillée :\n${stripHtml(c.explanation)}\n`);
+      });
+
+      content = lines.join('\n');
+    } else {
+      mimeType = 'text/html;charset=utf-8';
+      ext = 'html';
+
+      let casesHtml = '';
+      practicalCases.forEach(c => {
+        const st = caseStates[c.id];
+        const statusLabel = st.status === 'valid' ? '✓ Validé' : (st.status === 'wrong' ? '✕ À revoir' : '• Non répondu');
+        const badgeBg = st.status === 'valid' ? '#dcfce7; color:#166534; border:1px solid #86efac' : (st.status === 'wrong' ? '#ffe4e6; color:#9f1239; border:1px solid #fda4af' : '#f3f4f6; color:#374151; border:1px solid #d1d5db');
+        const userAns = st.userAnswer.trim() !== '' ? `${st.userAnswer.trim()} ${c.unit}` : '<em>Aucune réponse saisie</em>';
+
+        casesHtml += `
+          <div class="case-block">
+            <div class="case-top">
+              <div>
+                <span class="tag">${c.level}</span>
+                <span class="tag">${c.theme}</span>
+                <h3>${c.title}</h3>
+              </div>
+              <span class="status" style="background:${badgeBg};">${statusLabel}</span>
+            </div>
+            <p class="enonce">${c.enonce}</p>
+            <div class="answers-grid">
+              <div><strong>Réponse de l'apprenant :</strong> ${userAns}</div>
+              <div><strong>Réponse attendue :</strong> <span style="color:#4c1d95; font-weight:700;">${c.expected.toLocaleString('fr-FR')} ${c.unit}</span></div>
+            </div>
+            <div class="correction">
+              <strong>Correction détaillée pas à pas :</strong><br>
+              ${c.explanation}
+            </div>
+          </div>
+        `;
+      });
+
+      content = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Bilan Cas Pratiques DJU/DJF/DJT — ${learnerDisplay}</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; background: #f8fafc; margin: 0; padding: 28px; line-height: 1.5; }
+  .sheet { max-width: 920px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 32px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #6b21a8; padding-bottom: 18px; margin-bottom: 24px; flex-wrap: wrap; gap: 14px; }
+  .brand { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6b21a8; }
+  h1 { font-size: 21px; margin: 4px 0; color: #111827; }
+  .meta { font-size: 14px; color: #4b5563; }
+  .score-box { background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 12px; padding: 14px 22px; text-align: center; }
+  .score-box .num { font-size: 26px; font-weight: 800; color: #581c87; }
+  .case-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; margin-bottom: 18px; page-break-inside: avoid; }
+  .case-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .case-top h3 { font-size: 16px; margin: 6px 0 0; color: #111827; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; background: #f3e8ff; color: #6b21a8; padding: 2px 8px; border-radius: 999px; margin-right: 4px; }
+  .status { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; white-space: nowrap; }
+  .enonce { background: #f8fafc; padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 8px 0 12px; }
+  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 12px; }
+  .correction { background: #f0fdf4; border-left: 4px solid #10b981; padding: 10px 14px; border-radius: 6px; font-size: 13.5px; color: #064e3b; }
+  code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+  @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; border: none; } }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="brand">DEXFORMA • Module E-Learning Énergie &amp; CVC</div>
+        <h1>Bilan des 10 Cas Pratiques — DJU / DJF / DJT &amp; Normalisation</h1>
+        <div class="meta"><strong>Apprenant :</strong> ${learnerDisplay} &nbsp;|&nbsp; <strong>Date :</strong> ${dateStr}</div>
+      </div>
+      <div class="score-box">
+        <div style="font-size:11px; text-transform:uppercase; color:#6b21a8; font-weight:700;">Score final</div>
+        <div class="num">${validCount} / ${practicalCases.length}</div>
+        <div style="font-size:12px; color:#581c87;">(${Math.round((validCount / practicalCases.length) * 100)} % de réussite)</div>
+      </div>
+    </div>
+    ${casesHtml}
+  </div>
+</body>
+</html>`;
+    }
+
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = learnerInput ? learnerInput.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'apprenant';
+    a.href = url;
+    a.download = `dexforma-bilan-dju-${safeName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast(`Rapport téléchargé (${a.download}) !`);
+  }
+
+  // Initialisation complète au chargement
+  recalcAll();
+  calcNorm();
+  renderCases();
+</script>
+</body>
+</html>
