@@ -593,6 +593,59 @@
     transform: translateY(0);
   }
 
+  /* Badge chronomètre Qualiopi */
+  .qualiopi-timer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(10, 6, 16, 0.88);
+    border: 1px solid rgba(168, 85, 247, 0.42);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    color: var(--text-main);
+  }
+
+  .timer-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.75);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .timer-dot.paused {
+    background: #f59e0b;
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+  }
+
+  .timer-clock {
+    font-family: Consolas, 'Courier New', monospace;
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: #ffffff;
+    letter-spacing: 0.04em;
+  }
+
+  .timer-state-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+  }
+
+  .timer-state-tag.paused {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+  }
+
   footer {
     text-align: center;
     font-size: 0.8rem;
@@ -609,10 +662,18 @@
       <h1>Simulateur DJU / DJF / DJT &amp; Normalisation Climatique</h1>
       <p>Outil interactif d'analyse des degrés jours, d'ajustement climatique des consommations et de détection de dérives</p>
     </div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button type="button" class="btn btn-secondary" onclick="loadPreset('hiver')">Charger : Semaine Hiver</button>
-      <button type="button" class="btn btn-secondary" onclick="loadPreset('intersaison')">Charger : Intersaison (Chaud + Froid)</button>
-      <button type="button" class="btn btn-secondary" onclick="loadPreset('ete')">Charger : Canicule Été</button>
+    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+      <div class="qualiopi-timer-pill" title="Suivi automatique du temps effectif de pratique sur le simulateur (traçabilité Qualiopi)">
+        <span class="timer-dot" id="headerTimerDot"></span>
+        <span style="color:var(--text-muted); font-weight:600;">Temps de pratique :</span>
+        <span class="timer-clock" id="headerTimerValue">00:00:00</span>
+        <span class="timer-state-tag" id="headerTimerState">Actif</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="loadPreset('hiver')">Charger : Semaine Hiver</button>
+        <button type="button" class="btn btn-secondary" onclick="loadPreset('intersaison')">Charger : Intersaison (Chaud + Froid)</button>
+        <button type="button" class="btn btn-secondary" onclick="loadPreset('ete')">Charger : Canicule Été</button>
+      </div>
     </div>
   </header>
 
@@ -830,6 +891,11 @@
           <div class="kpi-label">Score global validé</div>
           <div class="kpi-val" id="scoreDisplay" style="color:#10b981;">0 / 10 validés</div>
           <div class="kpi-sub" id="scoreSubDisplay">0 exercice tenté sur 10</div>
+          <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(168,85,247,0.2); font-size:0.8rem; color:var(--text-muted); display:flex; align-items:center; justify-content:center; gap:6px;">
+            <span class="timer-dot" id="trackerTimerDot" style="width:7px; height:7px;"></span>
+            <span>Session : <strong id="trackerTimerValue" style="color:#fff; font-family:Consolas,monospace;">00:00:00</strong></span>
+            <span id="trackerTimerState" style="font-size:0.7rem; color:#6ee7b7;">(Actif)</span>
+          </div>
         </div>
       </div>
 
@@ -1176,97 +1242,203 @@
     };
   });
 
+  /* =========================================================================
+     SUIVI DU TEMPS EFFECTIF DE PRATIQUE (TRAÇABILITÉ QUALIOPI)
+     ========================================================================= */
+  const sessionStartDate = new Date();
+  let activePracticeSeconds = 0;
+  let isTimerPaused = false;
+  let lastActivityTimestamp = Date.now();
+  const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // Pause automatique après 5 min sans interaction
+
+  function formatDurationHMS(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  function formatDurationVerbose(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    const totalMinutes = (sec / 60).toFixed(1).replace('.', ',');
+    return `${pad(h)}h ${pad(m)}m ${pad(s)}s (soit ${totalMinutes} min)`;
+  }
+
+  function updateTimerDisplay() {
+    const formatted = formatDurationHMS(activePracticeSeconds);
+    const hVal = document.getElementById('headerTimerValue');
+    const hDot = document.getElementById('headerTimerDot');
+    const hState = document.getElementById('headerTimerState');
+
+    const tVal = document.getElementById('trackerTimerValue');
+    const tDot = document.getElementById('trackerTimerDot');
+    const tState = document.getElementById('trackerTimerState');
+
+    if (hVal) hVal.textContent = formatted;
+    if (tVal) tVal.textContent = formatted;
+
+    if (hDot) hDot.classList.toggle('paused', isTimerPaused);
+    if (tDot) tDot.classList.toggle('paused', isTimerPaused);
+
+    if (hState) {
+      hState.textContent = isTimerPaused ? 'En pause' : 'Actif';
+      hState.classList.toggle('paused', isTimerPaused);
+    }
+    if (tState) {
+      tState.textContent = isTimerPaused ? '(En pause)' : '(Actif)';
+      tState.style.color = isTimerPaused ? '#fcd34d' : '#6ee7b7';
+    }
+  }
+
+  function registerLearnerActivity() {
+    lastActivityTimestamp = Date.now();
+    if (isTimerPaused && !document.hidden) {
+      isTimerPaused = false;
+      updateTimerDisplay();
+    }
+  }
+
+  function startQualiopiTimer() {
+    ['click', 'keydown', 'input', 'scroll', 'touchstart'].forEach(evt => {
+      window.addEventListener(evt, registerLearnerActivity, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        isTimerPaused = true;
+      } else {
+        lastActivityTimestamp = Date.now();
+        isTimerPaused = false;
+      }
+      updateTimerDisplay();
+    });
+
+    updateTimerDisplay();
+    setInterval(() => {
+      if (document.hidden) {
+        if (!isTimerPaused) {
+          isTimerPaused = true;
+          updateTimerDisplay();
+        }
+        return;
+      }
+      if (Date.now() - lastActivityTimestamp >= INACTIVITY_LIMIT_MS) {
+        if (!isTimerPaused) {
+          isTimerPaused = true;
+          updateTimerDisplay();
+        }
+        return;
+      }
+      if (isTimerPaused) {
+        isTimerPaused = false;
+      }
+      activePracticeSeconds += 1;
+      updateTimerDisplay();
+    }, 1000);
+  }
+
   function safeNum(val, fallback) {
     const n = Number(val);
     return Number.isFinite(n) ? n : fallback;
   }
 
-  function showToast(msg) {
-    try {
-      const el = document.getElementById('toastMsg');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.add('visible');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        el.classList.remove('visible');
-      }, 3000);
-    } catch (_) {}
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
+  function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function showToast(message) {
+    const toast = document.getElementById('toastMsg');
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add('visible');
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+      toast.classList.remove('visible');
+    }, 3200);
+  }
+
+  // Bascule entre les onglets principaux du simulateur
   function switchTab(tabId, btn) {
     document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     const panel = document.getElementById(tabId);
     if (panel) panel.classList.add('active');
-    if (btn) {
-      btn.classList.add('active');
-    } else {
-      const targetBtn = document.getElementById('btn-' + tabId);
-      if (targetBtn) targetBtn.classList.add('active');
-    }
+    if (btn) btn.classList.add('active');
   }
 
+  // Calcule Tmoy, DJU, DJF et DJT pour une journée donnée
   function calcDayValues(tmin, tmax, baseCh, baseFr, methode) {
-    const tMinNum = safeNum(tmin, 0);
-    const tMaxNum = safeNum(tmax, 0);
-    const bCh = safeNum(baseCh, 18);
-    const bFr = safeNum(baseFr, 21);
-    const tmoy = (tMinNum + tMaxNum) / 2;
+    const tMinVal = safeNum(tmin, 0);
+    const tMaxVal = safeNum(tmax, 0);
+    const tmoy = (tMinVal + tMaxVal) / 2;
     let dju = 0;
     let djf = 0;
 
-    if (methode === 'costic') {
-      if (tMaxNum <= bCh) {
-        dju = Math.max(0, bCh - tmoy);
-      } else if (tMinNum < bCh && tMaxNum > bCh) {
-        const amp = tMaxNum - tMinNum;
-        dju = amp > 0 ? Math.pow(bCh - tMinNum, 2) / (2 * amp) : 0;
-      }
-      if (tMinNum >= bFr) {
-        djf = Math.max(0, tmoy - bFr);
-      } else if (tMaxNum > bFr && tMinNum < bFr) {
-        const amp = tMaxNum - tMinNum;
-        djf = amp > 0 ? Math.pow(tMaxNum - bFr, 2) / (2 * amp) : 0;
-      }
+    if (methode === 'meteo') {
+      dju = Math.max(0, baseCh - tmoy);
+      djf = Math.max(0, tmoy - baseFr);
     } else {
-      dju = Math.max(0, bCh - tmoy);
-      djf = Math.max(0, tmoy - bFr);
+      if (tMaxVal <= baseCh) {
+        dju = baseCh - tmoy;
+      } else if (tMinVal < baseCh && tMaxVal > baseCh) {
+        const amp = tMaxVal - tMinVal;
+        dju = amp > 0 ? Math.pow(baseCh - tMinVal, 2) / (2 * amp) : 0;
+      }
+      if (tMinVal >= baseFr) {
+        djf = tmoy - baseFr;
+      } else if (tMaxVal > baseFr && tMinVal < baseFr) {
+        const amp = tMaxVal - tMinVal;
+        djf = amp > 0 ? Math.pow(tMaxVal - baseFr, 2) / (2 * amp) : 0;
+      }
     }
-
-    if (!Number.isFinite(dju)) dju = 0;
-    if (!Number.isFinite(djf)) djf = 0;
     return { tmoy, dju, djf, djt: dju + djf };
   }
 
   function renderTable() {
     const tbody = document.getElementById('daysTableBody');
     if (!tbody) return;
-    const baseCh = safeNum(document.getElementById('baseChauffage')?.value, 18);
-    const baseFr = safeNum(document.getElementById('baseFroid')?.value, 21);
-    const methode = document.getElementById('methodeCalc')?.value || 'meteo';
-
-    const trashIconSvg = `
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;display:block;">
-        <polyline points="3 6 5 6 21 6"></polyline>
-        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-        <line x1="10" y1="11" x2="10" y2="17"></line>
-        <line x1="14" y1="11" x2="14" y2="17"></line>
-      </svg>`;
+    const baseCh = safeNum(document.getElementById('baseChauffage').value, 18);
+    const baseFr = safeNum(document.getElementById('baseFroid').value, 21);
+    const methode = document.getElementById('methodeCalc').value;
 
     tbody.innerHTML = '';
     rowsData.forEach((r, idx) => {
       const res = calcDayValues(r.tmin, r.tmax, baseCh, baseFr, methode);
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><input type="text" value="${String(r.date || '').replace(/"/g, '&quot;')}" onchange="updateRow(${idx}, 'date', this.value)"></td>
-        <td><input type="number" step="0.5" value="${safeNum(r.tmin, 0)}" onchange="updateRow(${idx}, 'tmin', this.value)"></td>
-        <td><input type="number" step="0.5" value="${safeNum(r.tmax, 0)}" onchange="updateRow(${idx}, 'tmax', this.value)"></td>
+        <td><input type="text" value="${escapeHtml(r.date)}" onchange="updateRow(${idx}, 'date', this.value)"></td>
+        <td><input type="number" step="0.5" value="${safeNum(r.tmin, 0)}" onchange="updateRow(${idx}, 'tmin', parseFloat(this.value))"></td>
+        <td><input type="number" step="0.5" value="${safeNum(r.tmax, 0)}" onchange="updateRow(${idx}, 'tmax', parseFloat(this.value))"></td>
         <td>${res.tmoy.toFixed(1)} °C</td>
         <td style="color:#c084fc; font-weight:600;">${res.dju.toFixed(1)}</td>
         <td style="color:#38bdf8; font-weight:600;">${res.djf.toFixed(1)}</td>
         <td style="color:#10b981; font-weight:600;">${res.djt.toFixed(1)}</td>
-        <td style="text-align:center;"><button type="button" class="btn btn-danger" title="Supprimer cette ligne" aria-label="Supprimer cette ligne" onclick="removeRow(${idx})">${trashIconSvg}</button></td>
+        <td>
+          <button type="button" class="btn btn-danger" title="Supprimer cette ligne" aria-label="Supprimer cette ligne" onclick="removeRow(${idx})">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block; width:14px; height:14px;">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              <line x1="10" y1="11" x2="10" y2="17"></line>
+              <line x1="14" y1="11" x2="14" y2="17"></line>
+            </svg>
+          </button>
+        </td>
       `;
       tbody.appendChild(tr);
     });
@@ -1274,11 +1446,8 @@
 
   function updateRow(idx, field, val) {
     if (!rowsData[idx]) return;
-    if (field === 'date') {
-      rowsData[idx].date = String(val);
-    } else {
-      rowsData[idx][field] = safeNum(String(val).replace(',', '.'), 0);
-    }
+    if (field !== 'date' && isNaN(val)) val = 0;
+    rowsData[idx][field] = val;
     recalcAll();
   }
 
@@ -1295,12 +1464,11 @@
 
   function toggleCsvBox() {
     const box = document.getElementById('csvBox');
-    if (!box) return;
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
   }
 
   function importCsv() {
-    const raw = (document.getElementById('csvInput')?.value || '').trim();
+    const raw = (document.getElementById('csvInput').value || '').trim();
     if (!raw) return;
     const lines = raw.split(/\r?\n/);
     const parsed = [];
@@ -1309,21 +1477,20 @@
       if (parts.length >= 3) {
         const tmin = parseFloat(parts[1].replace(',', '.'));
         const tmax = parseFloat(parts[2].replace(',', '.'));
-        if (Number.isFinite(tmin) && Number.isFinite(tmax)) {
-          parsed.push({ date: parts[0].trim() || `Jour ${parsed.length + 1}`, tmin, tmax });
+        if (!isNaN(tmin) && !isNaN(tmax)) {
+          parsed.push({ date: parts[0].trim(), tmin, tmax });
         }
       }
     });
     if (parsed.length > 0) {
       rowsData = parsed;
       recalcAll();
-      const box = document.getElementById('csvBox');
-      if (box) box.style.display = 'none';
-      showToast(`${parsed.length} journée(s) importée(s).`);
+      document.getElementById('csvBox').style.display = 'none';
     }
   }
 
   function loadPreset(type) {
+    switchTab('tab1', document.getElementById('btn-tab1'));
     if (type === 'hiver') {
       rowsData = [
         { date: 'Lun 01/12', tmin: 1.5, tmax: 7.5 },
@@ -1355,90 +1522,73 @@
         { date: 'Dim 19/07', tmin: 18.5, tmax: 30.0 }
       ];
     }
-    recalcAll();
+    requestAnimationFrame(() => recalcAll());
   }
 
   function drawDjuChart(computed) {
     const svg = document.getElementById('chartDju');
-    if (!svg) return;
-
-    const list = Array.isArray(computed) && computed.length > 0
-      ? computed
-      : [{ date: 'J1', tmoy: 10, dju: 8, djf: 0, djt: 8 }];
+    if (!svg || !computed || computed.length === 0) return;
 
     const W = 560, H = 270;
     const padL = 44, padR = 44, padT = 26, padB = 42;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const rawMaxDj = Math.max(10, ...list.map(d => Math.max(safeNum(d.dju, 0), safeNum(d.djf, 0))));
-    const maxDj = (Number.isFinite(rawMaxDj) && rawMaxDj > 0 ? rawMaxDj : 10) * 1.25;
+    const maxDj = Math.max(15, ...computed.map(d => Math.max(safeNum(d.dju, 0), safeNum(d.djf, 0)))) * 1.2;
+    const minT = Math.min(0, ...computed.map(d => safeNum(d.tmoy, 0))) - 2;
+    const maxT = Math.max(25, ...computed.map(d => safeNum(d.tmoy, 20))) + 3;
+    const tempSpan = Math.max(1, maxT - minT);
 
-    const rawMinT = Math.min(0, ...list.map(d => safeNum(d.tmoy, 0))) - 3;
-    const rawMaxT = Math.max(25, ...list.map(d => safeNum(d.tmoy, 0))) + 4;
-    const minT = Number.isFinite(rawMinT) ? rawMinT : -5;
-    const maxT = Number.isFinite(rawMaxT) && rawMaxT > minT ? rawMaxT : 30;
-    const spanT = Math.max(1, maxT - minT);
-
-    const compactLabels = list.length <= 3;
     let html = '';
-
     for (let i = 0; i <= 4; i++) {
       const y = padT + (plotH * i) / 4;
       const valDj = (maxDj * (4 - i)) / 4;
-      const valTemp = minT + (spanT * (4 - i)) / 4;
+      const valTemp = minT + (tempSpan * (4 - i)) / 4;
       html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(168,85,247,0.16)" stroke-dasharray="3,3"/>`;
       html += `<text x="${padL - 6}" y="${y + 4}" fill="#c4b5fd" font-size="10" text-anchor="end">${valDj.toFixed(0)}</text>`;
       html += `<text x="${W - padR + 6}" y="${y + 4}" fill="#fbbf24" font-size="10" text-anchor="start">${valTemp.toFixed(0)}°</text>`;
     }
 
-    const step = plotW / list.length;
-    const barW = Math.min(34, step * 0.32);
-    const tempPoints = [];
+    const step = plotW / computed.length;
+    const barW = Math.min(34, Math.max(12, step * 0.28));
+    let tempPoints = [];
 
-    list.forEach((d, i) => {
+    computed.forEach((d, i) => {
       const cx = padL + step * i + step / 2;
-      const djuVal = safeNum(d.dju, 0);
-      const djfVal = safeNum(d.djf, 0);
-      const tmoyVal = safeNum(d.tmoy, 0);
+      const hDju = Math.max(0, (safeNum(d.dju, 0) / maxDj) * plotH);
+      const hDjf = Math.max(0, (safeNum(d.djf, 0) / maxDj) * plotH);
 
-      const hDju = Math.max(0, (djuVal / maxDj) * plotH);
-      const hDjf = Math.max(0, (djfVal / maxDj) * plotH);
-
-      if (djuVal > 0) {
-        const yBar = padT + plotH - hDju;
-        html += `<rect x="${cx - barW - 2}" y="${yBar}" width="${barW}" height="${hDju}" rx="4" fill="#a855f7" opacity="0.9"/>`;
-        if (compactLabels) {
-          html += `<text x="${cx - barW / 2 - 2}" y="${Math.max(padT + 10, yBar - 5)}" fill="#e9d5ff" font-size="10" font-weight="700" text-anchor="middle">${djuVal.toFixed(1)}</text>`;
+      if (d.dju > 0) {
+        const yDju = padT + plotH - hDju;
+        html += `<rect x="${cx - barW - 2}" y="${yDju}" width="${barW}" height="${hDju}" rx="4" fill="#a855f7" opacity="0.9"/>`;
+        if (computed.length <= 4) {
+          html += `<text x="${cx - barW / 2 - 2}" y="${yDju - 5}" fill="#e9d5ff" font-size="10" font-weight="700" text-anchor="middle">${d.dju.toFixed(1)} DJU</text>`;
+        }
+      }
+      if (d.djf > 0) {
+        const yDjf = padT + plotH - hDjf;
+        html += `<rect x="${cx + 2}" y="${yDjf}" width="${barW}" height="${hDjf}" rx="4" fill="#38bdf8" opacity="0.9"/>`;
+        if (computed.length <= 4) {
+          html += `<text x="${cx + barW / 2 + 2}" y="${yDjf - 5}" fill="#bae6fd" font-size="10" font-weight="700" text-anchor="middle">${d.djf.toFixed(1)} DJF</text>`;
         }
       }
 
-      if (djfVal > 0) {
-        const yBar = padT + plotH - hDjf;
-        html += `<rect x="${cx + 2}" y="${yBar}" width="${barW}" height="${hDjf}" rx="4" fill="#38bdf8" opacity="0.9"/>`;
-        if (compactLabels) {
-          html += `<text x="${cx + barW / 2 + 2}" y="${Math.max(padT + 10, yBar - 5)}" fill="#bae6fd" font-size="10" font-weight="700" text-anchor="middle">${djfVal.toFixed(1)}</text>`;
-        }
-      }
+      const yTemp = padT + plotH - ((safeNum(d.tmoy, 0) - minT) / tempSpan) * plotH;
+      tempPoints.push({ x: cx, y: yTemp, tmoy: d.tmoy });
 
-      const normT = Math.min(1, Math.max(0, (tmoyVal - minT) / spanT));
-      const yTemp = padT + plotH - normT * plotH;
-      tempPoints.push({ x: cx, y: yTemp, t: tmoyVal });
-
-      const labelStr = String(d.date || `J${i + 1}`);
-      const shortLbl = labelStr.length > 10 ? labelStr.slice(0, 10) : labelStr;
-      html += `<text x="${cx}" y="${H - 14}" fill="#c4b5fd" font-size="10" text-anchor="middle">${shortLbl}</text>`;
+      const rawLbl = String(d.date || `J${i + 1}`);
+      const shortLbl = rawLbl.length > 14 ? rawLbl.slice(0, 14) : rawLbl;
+      html += `<text x="${cx}" y="${H - 16}" fill="#cbd5e1" font-size="10" text-anchor="middle">${escapeHtml(shortLbl)}</text>`;
     });
 
     if (tempPoints.length > 1) {
-      const polyStr = tempPoints.map(p => `${p.x},${p.y}`).join(' ');
-      html += `<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${polyStr}"/>`;
+      const ptsStr = tempPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      html += `<polyline fill="none" stroke="#f59e0b" stroke-width="2.5" points="${ptsStr}"/>`;
     }
-
     tempPoints.forEach(p => {
-      html += `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#f59e0b" stroke="#0f0718" stroke-width="1.5"/>`;
-      if (compactLabels) {
-        html += `<text x="${p.x}" y="${Math.max(padT + 10, p.y - 8)}" fill="#fde68a" font-size="10" font-weight="700" text-anchor="middle">${p.t.toFixed(1)}°C</text>`;
+      html += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.2" fill="#f59e0b" stroke="#0f0718" stroke-width="1.5"/>`;
+      if (computed.length <= 4) {
+        html += `<text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" fill="#fde68a" font-size="10" font-weight="700" text-anchor="middle">Tmoy ${p.tmoy.toFixed(1)}°C</text>`;
       }
     });
 
@@ -1447,14 +1597,12 @@
 
   function recalcAll() {
     renderTable();
-    const baseCh = safeNum(document.getElementById('baseChauffage')?.value, 18);
-    const baseFr = safeNum(document.getElementById('baseFroid')?.value, 21);
-    const methode = document.getElementById('methodeCalc')?.value || 'meteo';
+    const baseCh = safeNum(document.getElementById('baseChauffage').value, 18);
+    const baseFr = safeNum(document.getElementById('baseFroid').value, 21);
+    const methode = document.getElementById('methodeCalc').value;
 
-    const lblCh = document.getElementById('lblBaseCh');
-    const lblFr = document.getElementById('lblBaseFr');
-    if (lblCh) lblCh.textContent = baseCh;
-    if (lblFr) lblFr.textContent = baseFr;
+    document.getElementById('lblBaseCh').textContent = baseCh;
+    document.getElementById('lblBaseFr').textContent = baseFr;
 
     let sumDju = 0, sumDjf = 0, sumTmoy = 0;
     const computed = rowsData.map(r => {
@@ -1465,17 +1613,17 @@
       return { ...r, ...c };
     });
 
-    const count = Math.max(1, computed.length);
     document.getElementById('kpiDju').textContent = sumDju.toFixed(1);
     document.getElementById('kpiDjf').textContent = sumDjf.toFixed(1);
     document.getElementById('kpiDjt').textContent = (sumDju + sumDjf).toFixed(1);
-    document.getElementById('kpiTmoy').textContent = (sumTmoy / count).toFixed(1) + ' °C';
+    document.getElementById('kpiTmoy').textContent = (computed.length ? (sumTmoy / computed.length) : 0).toFixed(1) + ' °C';
     document.getElementById('kpiNbJours').textContent = computed.length;
 
     drawDjuChart(computed);
   }
 
   function loadNormScenario(sc) {
+    switchTab('tab2', document.getElementById('btn-tab2'));
     if (sc === 'hiverFroid') {
       document.getElementById('surfaceBat').value = 2500;
       document.getElementById('talonKwh').value = 4500;
@@ -1498,33 +1646,34 @@
       document.getElementById('consoAct').value = 29200;
       document.getElementById('djuAct').value = 400;
     }
-    calcNorm();
+    requestAnimationFrame(() => calcNorm());
   }
 
+  // Normalise la consommation à climat constant et évalue la dérive énergétique
   function calcNorm() {
-    const surf = Math.max(1, safeNum(document.getElementById('surfaceBat')?.value, 2500));
-    const talon = Math.max(0, safeNum(document.getElementById('talonKwh')?.value, 0));
-    const cRef = Math.max(1, safeNum(document.getElementById('consoRef')?.value, 1));
-    const dRef = Math.max(1, safeNum(document.getElementById('djuRef')?.value, 1));
-    const cAct = Math.max(0, safeNum(document.getElementById('consoAct')?.value, 0));
-    const dAct = Math.max(1, safeNum(document.getElementById('djuAct')?.value, 1));
+    const surf = Math.max(1, safeNum(document.getElementById('surfaceBat').value, 2500));
+    const talon = Math.max(0, safeNum(document.getElementById('talonKwh').value, 0));
+    const cRef = Math.max(1, safeNum(document.getElementById('consoRef').value, 1));
+    const dRef = Math.max(1, safeNum(document.getElementById('djuRef').value, 1));
+    const cAct = Math.max(0, safeNum(document.getElementById('consoAct').value, 0));
+    const dAct = Math.max(1, safeNum(document.getElementById('djuAct').value, 1));
 
     const diffBrut = cAct - cRef;
     const pctBrut = (diffBrut / cRef) * 100;
 
     const partChauffRef = Math.max(0, cRef - talon);
     const partChauffAct = Math.max(0, cAct - talon);
-    const consoAttendue = talon + partChauffRef * (dAct / dRef);
+    const consoAttendue = Math.max(1, talon + partChauffRef * (dAct / dRef));
 
     const diffNorm = cAct - consoAttendue;
-    const pctNorm = consoAttendue > 0 ? (diffNorm / consoAttendue) * 100 : 0;
+    const pctNorm = (diffNorm / consoAttendue) * 100;
 
     const slopeRef = partChauffRef / dRef;
     const slopeAct = partChauffAct / dAct;
     const whM2Dju = (partChauffAct * 1000) / (surf * dAct);
 
-    const fmtPct = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(1) + ' %' : '0,0 %');
-    const fmtKwh = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + Math.round(v).toLocaleString('fr-FR') + ' kWh' : '0 kWh');
+    const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' %';
+    const fmtKwh = v => (v >= 0 ? '+' : '') + Math.round(v).toLocaleString('fr-FR') + ' kWh';
 
     document.getElementById('resEcartBrut').textContent = fmtPct(pctBrut);
     document.getElementById('resDiffBrutKwh').textContent = fmtKwh(diffBrut) + ' vs N-1';
@@ -1534,17 +1683,15 @@
     document.getElementById('resSpec').textContent = whM2Dju.toFixed(2);
 
     const alertEl = document.getElementById('normAlert');
-    if (alertEl) {
-      if (pctNorm > 8) {
-        alertEl.className = 'alert-box alert-bad';
-        alertEl.innerHTML = `<strong>Dérive énergétique significative (${fmtPct(pctNorm)}) :</strong> À climat constant, le bâtiment consomme <strong>${Math.round(diffNorm).toLocaleString('fr-FR')} kWh</strong> de trop. Vérifiez en priorité la programmation horaire GTB (réduit de nuit/week-end), la loi d'eau ou un blocage de vanne 3 voies.`;
-      } else if (pctNorm < -5) {
-        alertEl.className = 'alert-box alert-ok';
-        alertEl.innerHTML = `<strong>Performance améliorée (${fmtPct(pctNorm)}) :</strong> À rigueur climatique égale, vous économisez <strong>${Math.abs(Math.round(diffNorm)).toLocaleString('fr-FR')} kWh</strong> par rapport à la référence N-1.`;
-      } else {
-        alertEl.className = 'alert-box alert-warn';
-        alertEl.innerHTML = `<strong>Consommation conforme à la référence (${fmtPct(pctNorm)}) :</strong> L'écart constaté au compteur (${fmtPct(pctBrut)}) s'explique essentiellement par la variation météorologique entre les deux périodes.`;
-      }
+    if (pctNorm > 8) {
+      alertEl.className = 'alert-box alert-bad';
+      alertEl.innerHTML = `<strong>Dérive énergétique significative (${fmtPct(pctNorm)}) :</strong> À climat constant, le bâtiment consomme <strong>${Math.round(diffNorm).toLocaleString('fr-FR')} kWh</strong> de trop. Vérifiez en priorité la programmation horaire GTB (réduit de nuit/week-end), la loi d'eau ou un blocage de vanne 3 voies.`;
+    } else if (pctNorm < -5) {
+      alertEl.className = 'alert-box alert-ok';
+      alertEl.innerHTML = `<strong>Performance améliorée (${fmtPct(pctNorm)}) :</strong> À rigueur climatique égale, vous économisez <strong>${Math.abs(Math.round(diffNorm)).toLocaleString('fr-FR')} kWh</strong> par rapport à la référence N-1.`;
+    } else {
+      alertEl.className = 'alert-box alert-warn';
+      alertEl.innerHTML = `<strong>Consommation conforme à la référence (${fmtPct(pctNorm)}) :</strong> L'écart constaté au compteur (${fmtPct(pctBrut)}) s'explique essentiellement par la variation météorologique entre les deux périodes.`;
     }
 
     drawNormChart(cRef, consoAttendue, cAct, talon);
@@ -1554,16 +1701,11 @@
     const svg = document.getElementById('chartNorm');
     if (!svg) return;
 
-    const vRef = Math.max(0, safeNum(cRef, 0));
-    const vAtt = Math.max(0, safeNum(consoAttendue, 0));
-    const vAct = Math.max(0, safeNum(cAct, 0));
-    const vTal = Math.max(0, safeNum(talon, 0));
-
     const W = 560, H = 250;
-    const padL = 64, padR = 24, padT = 26, padB = 42;
+    const padL = 62, padR = 24, padT = 24, padB = 42;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
-    const maxVal = Math.max(1000, vRef, vAtt, vAct) * 1.2;
+    const maxVal = Math.max(safeNum(cRef, 0), safeNum(consoAttendue, 0), safeNum(cAct, 0), 1000) * 1.18;
 
     let html = '';
     for (let i = 0; i <= 4; i++) {
@@ -1574,9 +1716,9 @@
     }
 
     const bars = [
-      { label: 'Réf. N-1 (réel)', val: vRef, color: '#6b21a8' },
-      { label: 'Attendu N (ajusté DJU)', val: vAtt, color: '#38bdf8' },
-      { label: 'Réel N (compteur)', val: vAct, color: vAct > vAtt * 1.08 ? '#f43f5e' : '#10b981' }
+      { label: 'Réf. N-1 (réel)', val: safeNum(cRef, 0), color: '#6b21a8' },
+      { label: 'Attendu N (ajusté DJU)', val: safeNum(consoAttendue, 0), color: '#38bdf8' },
+      { label: 'Réel N (compteur)', val: safeNum(cAct, 0), color: cAct > consoAttendue * 1.08 ? '#f43f5e' : '#10b981' }
     ];
 
     const colW = plotW / 3;
@@ -1585,14 +1727,14 @@
     bars.forEach((b, i) => {
       const cx = padL + colW * i + colW / 2;
       const hTotal = Math.max(0, (b.val / maxVal) * plotH);
-      const hTalon = Math.min(hTotal, (vTal / maxVal) * plotH);
+      const hTalon = Math.max(0, Math.min(hTotal, (safeNum(talon, 0) / maxVal) * plotH));
       const yTop = padT + plotH - hTotal;
 
-      html += `<rect x="${cx - barW / 2}" y="${yTop}" width="${barW}" height="${hTotal}" rx="6" fill="${b.color}" opacity="0.9"/>`;
+      html += `<rect x="${cx - barW / 2}" y="${yTop}" width="${barW}" height="${hTotal}" rx="6" fill="${b.color}" opacity="0.88"/>`;
       if (hTalon > 4) {
-        html += `<rect x="${cx - barW / 2}" y="${padT + plotH - hTalon}" width="${barW}" height="${hTalon}" rx="4" fill="#1e1b4b" opacity="0.7"/>`;
+        html += `<rect x="${cx - barW / 2}" y="${padT + plotH - hTalon}" width="${barW}" height="${hTalon}" rx="4" fill="#1e1b4b" opacity="0.65"/>`;
       }
-      html += `<text x="${cx}" y="${Math.max(14, yTop - 7)}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">${Math.round(b.val).toLocaleString('fr-FR')} kWh</text>`;
+      html += `<text x="${cx}" y="${yTop - 7}" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">${Math.round(b.val).toLocaleString('fr-FR')} kWh</text>`;
       html += `<text x="${cx}" y="${H - 16}" fill="#e9d5ff" font-size="10.5" text-anchor="middle">${b.label}</text>`;
     });
 
@@ -1600,330 +1742,327 @@
   }
 
   /* =========================================================================
-     ATELIER DES 10 CAS PRATIQUES, CORRECTIONS & EXPORT
+     GESTION DES 10 CAS PRATIQUES, CORRECTIONS ET EXPORTATION DES RÉSULTATS
      ========================================================================= */
-
   function renderCases() {
     const container = document.getElementById('casesContainer');
     if (!container) return;
-    container.innerHTML = '';
 
-    practicalCases.forEach(c => {
+    container.innerHTML = practicalCases.map(c => {
       const st = caseStates[c.id];
-      const cardClass = st.status === 'valid' ? 'status-valid' : (st.status === 'wrong' ? 'status-wrong' : '');
-      const statusBadge = st.status === 'valid'
-        ? '<span class="badge-status st-valid">✓ Validé</span>'
-        : (st.status === 'wrong'
-          ? '<span class="badge-status st-wrong">✕ À revoir</span>'
-          : '<span class="badge-status st-pending">Non répondu</span>');
+      const cardStatusClass = st.status === 'valid' ? 'status-valid' : (st.status === 'wrong' ? 'status-wrong' : '');
+      const badgeClass = st.status === 'valid' ? 'st-valid' : (st.status === 'wrong' ? 'st-wrong' : 'st-pending');
+      const badgeText = st.status === 'valid' ? '✓ Validé' : (st.status === 'wrong' ? '✕ À revoir' : 'Non répondu');
 
       let corrClass = 'corr-info';
-      let corrHeader = '<strong>Correction détaillée :</strong>';
+      let corrHeader = 'Correction détaillée :';
       if (st.status === 'valid') {
         corrClass = 'corr-ok';
-        corrHeader = `<strong>✓ Bravo ! Réponse exacte (${c.expected.toLocaleString('fr-FR')} ${c.unit}).</strong>`;
+        corrHeader = `✓ Bonne réponse ! (Valeur attendue : ${c.expected.toLocaleString('fr-FR')} ${c.unit})`;
       } else if (st.status === 'wrong') {
         corrClass = 'corr-bad';
-        corrHeader = `<strong>✕ Réponse incorrecte. La réponse attendue est ${c.expected.toLocaleString('fr-FR')} ${c.unit}.</strong>`;
+        corrHeader = `✕ Réponse incorrecte — La bonne réponse est ${c.expected.toLocaleString('fr-FR')} ${c.unit}`;
       }
 
-      const card = document.createElement('div');
-      card.className = `case-card ${cardClass}`;
-      card.id = `case-card-${c.id}`;
-      card.innerHTML = `
-        <div class="case-header">
-          <div class="case-badges">
-            <span class="badge-level ${c.levelClass}">${c.level}</span>
-            <span class="badge-theme">${c.theme}</span>
+      return `
+        <div class="case-card ${cardStatusClass}" id="case-card-${c.id}">
+          <div class="case-header">
+            <div class="case-badges">
+              <span class="badge-level ${c.levelClass}">${c.level}</span>
+              <span class="badge-theme">${c.theme}</span>
+            </div>
+            <span class="badge-status ${badgeClass}" id="case-badge-${c.id}">${badgeText}</span>
           </div>
-          ${statusBadge}
-        </div>
-        <h3 style="font-size:1.05rem; color:#ffffff; margin-bottom:10px;">${c.title}</h3>
-        <div class="case-enonce">${c.enonce}</div>
-        <div class="case-actions">
-          <div class="answer-group">
-            <input type="text" id="input-case-${c.id}" value="${String(st.userAnswer || '').replace(/"/g, '&quot;')}" placeholder="Votre résultat..."
-              oninput="handleCaseInput(${c.id}, this.value)"
-              onkeydown="if(event.key==='Enter') verifyCase(${c.id})">
-            <span class="answer-unit">${c.unit}</span>
+          <h3 style="font-size:1.04rem; color:#fff; margin-bottom:10px;">${c.title}</h3>
+          <div class="case-enonce">${c.enonce}</div>
+
+          <div class="case-actions">
+            <div class="answer-group">
+              <input
+                type="text"
+                inputmode="decimal"
+                id="input-case-${c.id}"
+                value="${escapeHtml(st.userAnswer)}"
+                placeholder="Votre résultat..."
+                oninput="onCaseInput(${c.id}, this.value)"
+                onkeydown="if(event.key==='Enter') verifyCase(${c.id})"
+              >
+              <span class="answer-unit">${c.unit}</span>
+            </div>
+            <button type="button" class="btn" onclick="verifyCase(${c.id})">Vérifier ma réponse</button>
+            <button type="button" class="btn btn-secondary" onclick="toggleCorrection(${c.id})">
+              ${st.showCorrection ? 'Masquer la correction' : 'Afficher la correction'}
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="loadCaseIntoSimulator(${c.id})">
+              Charger ces données dans le simulateur
+            </button>
           </div>
-          <button type="button" class="btn" onclick="verifyCase(${c.id})">Vérifier ma réponse</button>
-          <button type="button" class="btn btn-secondary" onclick="toggleCaseCorrection(${c.id})">
-            ${st.showCorrection ? 'Masquer la correction' : 'Afficher / Masquer la correction'}
-          </button>
-          <button type="button" class="btn btn-secondary" onclick="loadCaseIntoSimulator(${c.id})" title="Charger les valeurs de cet exercice dans le simulateur">
-            ⚡ Charger dans le simulateur
-          </button>
-        </div>
-        <div class="correction-panel ${corrClass} ${st.showCorrection ? 'show' : ''}">
-          ${corrHeader}
-          <div style="margin-top:8px; line-height:1.55;">${c.explanation}</div>
+
+          <div class="correction-panel ${corrClass} ${st.showCorrection ? 'show' : ''}" id="corr-case-${c.id}">
+            <div style="font-weight:700; margin-bottom:6px;">${corrHeader}</div>
+            <div>${c.explanation}</div>
+          </div>
         </div>
       `;
-      container.appendChild(card);
-    });
+    }).join('');
 
-    updateScoreTracker();
+    updateScoreSummary();
   }
 
-  function handleCaseInput(id, val) {
-    if (caseStates[id]) caseStates[id].userAnswer = val;
+  function onCaseInput(caseId, val) {
+    caseStates[caseId].userAnswer = val;
   }
 
-  function verifyCase(id) {
-    const c = practicalCases.find(item => item.id === id);
-    if (!c || !caseStates[id]) return;
+  function verifyCase(caseId) {
+    const c = practicalCases.find(item => item.id === caseId);
+    const st = caseStates[caseId];
+    const rawStr = (st.userAnswer || '').trim().replace(/\s+/g, '').replace(',', '.');
 
-    const raw = String(caseStates[id].userAnswer || '').trim().replace(/\s+/g, '').replace(',', '.');
-    if (raw === '') {
+    if (rawStr === '' || isNaN(Number(rawStr))) {
       showToast('Veuillez saisir une valeur numérique avant de vérifier.');
       return;
     }
 
-    const numVal = Number(raw);
-    if (!Number.isFinite(numVal)) {
-      showToast('Format invalide : saisissez uniquement un nombre (ex. 12 ou 1.8).');
-      return;
-    }
+    const numVal = Number(rawStr);
+    const isOk = Math.abs(numVal - c.expected) <= c.tolerance;
 
-    const isCorrect = Math.abs(numVal - c.expected) <= c.tolerance;
-    caseStates[id].status = isCorrect ? 'valid' : 'wrong';
-    caseStates[id].showCorrection = true;
-    renderCases();
-
-    if (isCorrect) {
-      showToast(`Cas ${id} validé !`);
-    } else {
-      showToast(`Cas ${id} à revoir — consultez la correction détaillée.`);
-    }
-  }
-
-  function toggleCaseCorrection(id) {
-    if (!caseStates[id]) return;
-    caseStates[id].showCorrection = !caseStates[id].showCorrection;
+    st.status = isOk ? 'valid' : 'wrong';
+    st.showCorrection = true;
     renderCases();
   }
 
-  function loadCaseIntoSimulator(id) {
-    const c = practicalCases.find(item => item.id === id);
+  function toggleCorrection(caseId) {
+    caseStates[caseId].showCorrection = !caseStates[caseId].showCorrection;
+    renderCases();
+  }
+
+  // Charge le scénario du cas pratique dans le bon onglet et garantit le tracé du graphique
+  function loadCaseIntoSimulator(caseId) {
+    const c = practicalCases.find(item => item.id === caseId);
     if (!c || !c.simLoader) return;
 
     const cfg = c.simLoader;
     if (cfg.tab === 'tab1') {
-      document.getElementById('baseChauffage').value = safeNum(cfg.baseCh, 18);
-      document.getElementById('baseFroid').value = safeNum(cfg.baseFr, 21);
-      document.getElementById('methodeCalc').value = cfg.methode === 'costic' ? 'costic' : 'meteo';
-      rowsData = (Array.isArray(cfg.rows) ? cfg.rows : []).map((r, i) => ({
-        date: String(r.date || `Jour ${i + 1}`),
-        tmin: safeNum(r.tmin, 0),
-        tmax: safeNum(r.tmax, 0)
+      switchTab('tab1', document.getElementById('btn-tab1'));
+      document.getElementById('baseChauffage').value = cfg.baseCh;
+      document.getElementById('baseFroid').value = cfg.baseFr;
+      document.getElementById('methodeCalc').value = cfg.methode;
+      rowsData = cfg.rows.map(r => ({
+        date: String(r.date),
+        tmin: Number(r.tmin),
+        tmax: Number(r.tmax)
       }));
-      switchTab('tab1');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       requestAnimationFrame(() => {
         recalcAll();
+        showToast(`Données du ${c.title} chargées dans l'onglet 1 !`);
       });
-      showToast(`Cas ${id} chargé dans le Calculateur DJU / DJF / DJT.`);
     } else if (cfg.tab === 'tab2') {
-      document.getElementById('surfaceBat').value = safeNum(cfg.surf, 2500);
-      document.getElementById('talonKwh').value = safeNum(cfg.talon, 0);
-      document.getElementById('consoRef').value = safeNum(cfg.cRef, 1);
-      document.getElementById('djuRef').value = safeNum(cfg.dRef, 1);
-      document.getElementById('consoAct').value = safeNum(cfg.cAct, 0);
-      document.getElementById('djuAct').value = safeNum(cfg.dAct, 1);
-      switchTab('tab2');
+      switchTab('tab2', document.getElementById('btn-tab2'));
+      document.getElementById('surfaceBat').value = cfg.surf;
+      document.getElementById('talonKwh').value = cfg.talon;
+      document.getElementById('consoRef').value = cfg.cRef;
+      document.getElementById('djuRef').value = cfg.dRef;
+      document.getElementById('consoAct').value = cfg.cAct;
+      document.getElementById('djuAct').value = cfg.dAct;
       window.scrollTo({ top: 0, behavior: 'smooth' });
       requestAnimationFrame(() => {
         calcNorm();
+        showToast(`Données du ${c.title} chargées dans l'onglet 2 !`);
       });
-      showToast(`Cas ${id} chargé dans Normalisation Climatique & Dérive.`);
     }
   }
 
-  function updateScoreTracker() {
+  function updateScoreSummary() {
     let validCount = 0;
     let attemptedCount = 0;
     practicalCases.forEach(c => {
       const st = caseStates[c.id];
       if (st.status === 'valid') validCount++;
-      if (st.status === 'valid' || st.status === 'wrong') attemptedCount++;
+      if (st.status !== 'pending') attemptedCount++;
     });
 
-    const scoreEl = document.getElementById('scoreDisplay');
-    const subEl = document.getElementById('scoreSubDisplay');
-    const barEl = document.getElementById('progressBar');
-    if (scoreEl) scoreEl.textContent = `${validCount} / ${practicalCases.length} validés`;
-    if (subEl) subEl.textContent = `${attemptedCount} exercice${attemptedCount > 1 ? 's' : ''} tenté${attemptedCount > 1 ? 's' : ''} sur ${practicalCases.length}`;
-    if (barEl) barEl.style.width = `${(validCount / practicalCases.length) * 100}%`;
+    const total = practicalCases.length;
+    const pct = Math.round((validCount / total) * 100);
+
+    document.getElementById('scoreDisplay').textContent = `${validCount} / ${total} validés`;
+    document.getElementById('scoreSubDisplay').textContent = `${attemptedCount} exercice${attemptedCount > 1 ? 's' : ''} tenté${attemptedCount > 1 ? 's' : ''} sur ${total} (${pct} %)`;
+    document.getElementById('progressBar').style.width = `${pct}%`;
   }
 
   function resetAllCases() {
     practicalCases.forEach(c => {
-      caseStates[c.id] = {
-        userAnswer: '',
-        status: 'pending',
-        showCorrection: false
-      };
+      caseStates[c.id] = { userAnswer: '', status: 'pending', showCorrection: false };
     });
     renderCases();
     showToast('Les 10 cas pratiques ont été réinitialisés.');
   }
 
-  function stripHtml(html) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n');
-    return (tmp.textContent || tmp.innerText || '').trim();
-  }
-
   function downloadResultsReport(format) {
-    const learnerInput = (document.getElementById('learnerName')?.value || '').trim();
-    const learnerDisplay = learnerInput !== '' ? learnerInput : 'Apprenant (non renseigné)';
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('fr-FR', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    const learnerRaw = (document.getElementById('learnerName').value || '').trim();
+    const learner = learnerRaw || 'Apprenant DEXFORMA';
+    const exportDate = new Date();
+
+    const fmtDateTime = d => d.toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
     });
+
+    const startStr = fmtDateTime(sessionStartDate);
+    const endStr = fmtDateTime(exportDate);
+    const durationStr = formatDurationVerbose(activePracticeSeconds);
 
     let validCount = 0;
+    let attemptedCount = 0;
     practicalCases.forEach(c => {
-      if (caseStates[c.id].status === 'valid') validCount++;
+      const st = caseStates[c.id];
+      if (st.status === 'valid') validCount++;
+      if (st.status !== 'pending') attemptedCount++;
     });
 
-    let content = '';
-    let mimeType = 'text/plain;charset=utf-8';
-    let ext = 'txt';
+    const total = practicalCases.length;
+    const scorePct = Math.round((validCount / total) * 100);
+    const slugName = learner.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'apprenant';
 
     if (format === 'txt') {
       const lines = [
-        '====================================================================',
-        'DEXFORMA — RAPPORT DE RÉSULTATS : CAS PRATIQUES DJU / DJF / DJT',
-        '====================================================================',
-        `Apprenant : ${learnerDisplay}`,
-        `Date : ${dateStr}`,
-        `Score : ${validCount} / ${practicalCases.length} validés (${Math.round((validCount / practicalCases.length) * 100)} %)`,
-        '====================================================================\n'
+        '========================================================================',
+        'DEXFORMA — BILAN D\'EVALUATION & TRACABILITE PEDAGOGIQUE (QUALIOPI)',
+        'Simulateur DJU / DJF / DJT & Normalisation Climatique',
+        '========================================================================',
+        `Apprenant               : ${learner}`,
+        `Debut de session        : ${startStr}`,
+        `Fin / Export du bilan   : ${endStr}`,
+        `Temps effectif actif    : ${durationStr}`,
+        `Score obtenu            : ${validCount} / ${total} cas valides (${scorePct} %)`,
+        `Exercices tentes        : ${attemptedCount} / ${total}`,
+        '========================================================================',
+        ''
       ];
 
       practicalCases.forEach(c => {
         const st = caseStates[c.id];
-        const statusLabel = st.status === 'valid' ? 'VALIDÉ' : (st.status === 'wrong' ? 'À REVOIR' : 'NON RÉPONDU');
-        const userAns = st.userAnswer.trim() !== '' ? `${st.userAnswer.trim()} ${c.unit}` : 'Aucune réponse saisie';
+        const statusLabel = st.status === 'valid'
+          ? 'VALIDE'
+          : (st.status === 'wrong' ? 'INCORRECT' : 'NON REPONDU');
+        const userAns = (st.userAnswer || '').trim() !== '' ? `${st.userAnswer} ${c.unit}` : 'Aucune reponse';
 
-        lines.push('--------------------------------------------------------------------');
-        lines.push(`${c.title} [${c.level} — ${c.theme}]`);
-        lines.push(`Statut : ${statusLabel}`);
-        lines.push(`Énoncé :\n${stripHtml(c.enonce)}`);
-        lines.push(`Réponse apprenant : ${userAns}`);
-        lines.push(`Réponse attendue : ${c.expected.toLocaleString('fr-FR')} ${c.unit}`);
-        lines.push(`Correction détaillée :\n${stripHtml(c.explanation)}\n`);
+        lines.push(`------------------------------------------------------------------------`);
+        lines.push(`${c.title} [${c.level} - ${c.theme}]`);
+        lines.push(`Statut           : ${statusLabel}`);
+        lines.push(`Reponse saisie   : ${userAns}`);
+        lines.push(`Reponse attendue : ${c.expected.toLocaleString('fr-FR')} ${c.unit}`);
+        lines.push(`Enonce           : ${stripHtml(c.enonce)}`);
+        lines.push(`Correction       : ${stripHtml(c.explanation)}`);
+        lines.push('');
       });
 
-      content = lines.join('\n');
-    } else {
-      mimeType = 'text/html;charset=utf-8';
-      ext = 'html';
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+      triggerFileDownload(blob, `bilan-dju-dexforma-${slugName}.txt`);
+      showToast('Rapport TXT téléchargé avec succès !');
+      return;
+    }
 
-      let casesHtml = '';
-      practicalCases.forEach(c => {
-        const st = caseStates[c.id];
-        const statusLabel = st.status === 'valid' ? '✓ Validé' : (st.status === 'wrong' ? '✕ À revoir' : '• Non répondu');
-        const badgeStyle = st.status === 'valid'
-          ? 'background:#dcfce7; color:#166534; border:1px solid #86efac;'
-          : (st.status === 'wrong'
-            ? 'background:#ffe4e6; color:#9f1239; border:1px solid #fda4af;'
-            : 'background:#f3f4f6; color:#374151; border:1px solid #d1d5db;');
-        const userAns = st.userAnswer.trim() !== '' ? `${st.userAnswer.trim()} ${c.unit}` : '<em>Aucune réponse saisie</em>';
+    // Export HTML autonome prêt à imprimer ou enregistrer en PDF
+    const casesHtml = practicalCases.map(c => {
+      const st = caseStates[c.id];
+      const statusLabel = st.status === 'valid'
+        ? '✓ Validé'
+        : (st.status === 'wrong' ? '✕ Incorrect' : '• Non répondu');
+      const statusBg = st.status === 'valid'
+        ? '#dcfce7; color:#166534; border:1px solid #86efac'
+        : (st.status === 'wrong' ? '#ffe4e6; color:#9f1239; border:1px solid #fda4af' : '#f3f4f6; color:#374151; border:1px solid #d1d5db');
+      const userAns = (st.userAnswer || '').trim() !== ''
+        ? `${escapeHtml(st.userAnswer)} ${escapeHtml(c.unit)}`
+        : '<em>Aucune réponse saisie</em>';
 
-        casesHtml += `
-          <div class="case-block">
-            <div class="case-top">
-              <div>
-                <span class="tag">${c.level}</span>
-                <span class="tag">${c.theme}</span>
-                <h3>${c.title}</h3>
-              </div>
-              <span class="status" style="${badgeStyle}">${statusLabel}</span>
-            </div>
-            <p class="enonce">${c.enonce}</p>
-            <div class="answers-grid">
-              <div><strong>Réponse apprenant :</strong> ${userAns}</div>
-              <div><strong>Réponse attendue :</strong> <span style="color:#4c1d95; font-weight:700;">${c.expected.toLocaleString('fr-FR')} ${c.unit}</span></div>
-            </div>
-            <div class="correction">
-              <strong>Correction détaillée pas à pas :</strong><br>
-              ${c.explanation}
-            </div>
+      return `
+        <div style="border:1px solid #e5e7eb; border-radius:10px; padding:16px; margin-bottom:14px; page-break-inside:avoid;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
+            <strong style="font-size:15px; color:#111827;">${escapeHtml(c.title)}</strong>
+            <span style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:${statusBg};">${statusLabel}</span>
           </div>
-        `;
-      });
+          <div style="font-size:12px; color:#6b21a8; font-weight:600; margin-bottom:8px;">Niveau : ${escapeHtml(c.level)} • Thème : ${escapeHtml(c.theme)}</div>
+          <div style="font-size:13px; color:#374151; background:#f9fafb; padding:10px 12px; border-radius:8px; margin-bottom:10px;">${c.enonce}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:20px; font-size:13px; margin-bottom:10px;">
+            <div><strong>Votre réponse :</strong> ${userAns}</div>
+            <div><strong>Réponse attendue :</strong> <span style="color:#047857; font-weight:700;">${c.expected.toLocaleString('fr-FR')} ${escapeHtml(c.unit)}</span></div>
+          </div>
+          <div style="font-size:13px; color:#1f2937; background:#f5f3ff; border-left:4px solid #7e22ce; padding:10px 12px; border-radius:6px;">
+            ${c.explanation}
+          </div>
+        </div>
+      `;
+    }).join('');
 
-      content = `<!DOCTYPE html>
+    const reportHtml = `<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>Bilan Cas Pratiques DJU/DJF/DJT — ${learnerDisplay}</title>
+<title>Bilan Cas Pratiques DJU — ${escapeHtml(learner)}</title>
 <style>
-  body { font-family: 'Segoe UI', Arial, sans-serif; color: #1f2937; background: #f8fafc; margin: 0; padding: 28px; line-height: 1.5; }
-  .sheet { max-width: 920px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 32px; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
-  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #6b21a8; padding-bottom: 18px; margin-bottom: 24px; flex-wrap: wrap; gap: 14px; }
-  .brand { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #6b21a8; }
-  h1 { font-size: 21px; margin: 4px 0; color: #111827; }
-  .meta { font-size: 14px; color: #4b5563; }
-  .score-box { background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 12px; padding: 14px 22px; text-align: center; }
-  .score-box .num { font-size: 26px; font-weight: 800; color: #581c87; }
-  .case-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; margin-bottom: 18px; page-break-inside: avoid; }
-  .case-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
-  .case-top h3 { font-size: 16px; margin: 6px 0 0; color: #111827; }
-  .tag { display: inline-block; font-size: 11px; font-weight: 600; background: #f3e8ff; color: #6b21a8; padding: 2px 8px; border-radius: 999px; margin-right: 4px; }
-  .status { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; white-space: nowrap; }
-  .enonce { background: #f8fafc; padding: 10px 14px; border-radius: 8px; font-size: 14px; margin: 8px 0 12px; }
-  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; margin-bottom: 12px; }
-  .correction { background: #f0fdf4; border-left: 4px solid #10b981; padding: 10px 14px; border-radius: 6px; font-size: 13.5px; color: #064e3b; }
-  code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
-  @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; border: none; } }
+  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #111827; margin: 0; padding: 28px; background: #ffffff; line-height: 1.5; }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .header { background: linear-gradient(135deg, #4b1d70 0%, #1c0b2b 100%); color: #ffffff; padding: 22px 26px; border-radius: 14px; margin-bottom: 20px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; }
+  .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 16px; margin-bottom: 22px; font-size: 13.5px; }
+  code { background: rgba(107, 33, 168, 0.1); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
+  @media print { body { padding: 10px; } }
 </style>
 </head>
 <body>
-  <div class="sheet">
+  <div class="wrap">
     <div class="header">
-      <div>
-        <div class="brand">DEXFORMA • Module E-Learning Énergie &amp; CVC</div>
-        <h1>Bilan des 10 Cas Pratiques — DJU / DJF / DJT &amp; Normalisation</h1>
-        <div class="meta"><strong>Apprenant :</strong> ${learnerDisplay} &nbsp;|&nbsp; <strong>Date :</strong> ${dateStr}</div>
-      </div>
-      <div class="score-box">
-        <div style="font-size:11px; text-transform:uppercase; color:#6b21a8; font-weight:700;">Score final</div>
-        <div class="num">${validCount} / ${practicalCases.length}</div>
-        <div style="font-size:12px; color:#581c87;">(${Math.round((validCount / practicalCases.length) * 100)} % de réussite)</div>
-      </div>
+      <div class="badge">DEXFORMA • Traçabilité Pédagogique &amp; Assiduité (Qualiopi)</div>
+      <h1 style="margin:0 0 6px; font-size:21px;">Bilan d'évaluation — Simulateur DJU / DJF / DJT &amp; Normalisation</h1>
+      <p style="margin:0; font-size:13px; color:#e9d5ff;">Attestation de réalisation des cas pratiques et relevé des temps de pratique sur simulateur</p>
     </div>
+
+    <div class="meta-grid">
+      <div><strong>Apprenant :</strong> ${escapeHtml(learner)}</div>
+      <div><strong>Score obtenu :</strong> ${validCount} / ${total} cas validés (${scorePct} %)</div>
+      <div><strong>Début de session :</strong> ${escapeHtml(startStr)}</div>
+      <div><strong>Exercices tentés :</strong> ${attemptedCount} / ${total}</div>
+      <div><strong>Fin / Export du bilan :</strong> ${escapeHtml(endStr)}</div>
+      <div><strong>Temps effectif actif :</strong> ${escapeHtml(durationStr)}</div>
+    </div>
+
     ${casesHtml}
+
+    <div style="text-align:center; font-size:12px; color:#6b7280; margin-top:24px; border-top:1px solid #e5e7eb; padding-top:12px;">
+      Document généré automatiquement par le simulateur pédagogique DEXFORMA • Vous pouvez imprimer cette page ou l'enregistrer au format PDF (Ctrl+P).
+    </div>
   </div>
 </body>
 </html>`;
-    }
 
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const safeName = learnerInput ? learnerInput.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'apprenant';
-    a.href = url;
-    a.download = `dexforma-bilan-dju-${safeName}.${ext}`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    showToast(`Rapport téléchargé (${a.download}) !`);
+    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
+    triggerFileDownload(blob, `bilan-dju-dexforma-${slugName}.html`);
+    showToast('Rapport HTML téléchargé avec succès !');
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    try {
-      recalcAll();
-      calcNorm();
-      renderCases();
-    } catch (err) {
-      showToast('Erreur d\'initialisation détectée : réinitialisation en cours.');
-    }
+  function triggerFileDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 200);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    recalcAll();
+    calcNorm();
+    renderCases();
+    startQualiopiTimer();
   });
 </script>
 </body>
