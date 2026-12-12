@@ -646,6 +646,158 @@
     border: 1px solid rgba(245, 158, 11, 0.4);
   }
 
+  /* Conteneur dédié à l'impression / export PDF (masqué à l'écran) */
+  #printReportContainer {
+    display: none;
+  }
+
+  @media print {
+    @page {
+      margin: 14mm;
+    }
+    html, body {
+      background: #ffffff !important;
+      color: #111827 !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      min-height: auto !important;
+      font-size: 11pt;
+    }
+    .container,
+    .toast-msg {
+      display: none !important;
+    }
+    #printReportContainer {
+      display: block !important;
+      width: 100%;
+      background: #ffffff !important;
+      color: #111827 !important;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+    .print-header {
+      border-bottom: 2px solid #4b1d70;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .print-brand {
+      font-size: 9pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #4b1d70;
+      margin-bottom: 4px;
+    }
+    .print-title {
+      font-size: 16pt;
+      font-weight: 700;
+      color: #111827;
+      margin: 0 0 4px;
+    }
+    .print-subtitle {
+      font-size: 10pt;
+      color: #4b5563;
+      margin: 0;
+    }
+    .print-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      font-size: 10pt;
+      color: #111827;
+    }
+    .print-case {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+      background: #ffffff;
+    }
+    .print-case-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .print-case-title {
+      font-size: 11pt;
+      font-weight: 700;
+      color: #111827;
+    }
+    .print-case-status {
+      font-size: 9pt;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid #9ca3af;
+      color: #111827;
+      white-space: nowrap;
+    }
+    .print-case-status.ok {
+      border-color: #059669;
+      color: #065f46;
+      background: #ecfdf5;
+    }
+    .print-case-status.ko {
+      border-color: #e11d48;
+      color: #9f1239;
+      background: #fff1f2;
+    }
+    .print-case-meta {
+      font-size: 9pt;
+      color: #4b5563;
+      margin-bottom: 6px;
+    }
+    .print-case-enonce {
+      font-size: 9.5pt;
+      color: #1f2937;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .print-case-answers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 9.5pt;
+      margin-bottom: 8px;
+      color: #111827;
+    }
+    .print-case-corr {
+      font-size: 9.5pt;
+      color: #1f2937;
+      border-left: 3px solid #4b1d70;
+      background: #f5f3ff;
+      padding: 7px 10px;
+      border-radius: 4px;
+    }
+    .print-case-corr code {
+      background: #ede9fe;
+      color: #111827;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-family: Consolas, monospace;
+      font-size: 9pt;
+    }
+    .print-footer {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid #d1d5db;
+      text-align: center;
+      font-size: 8.5pt;
+      color: #4b5563;
+    }
+  }
+
   footer {
     text-align: center;
     font-size: 0.8rem;
@@ -663,7 +815,7 @@
       <p>Outil interactif d'analyse des degrés jours, d'ajustement climatique des consommations et de détection de dérives</p>
     </div>
     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
-      <div class="qualiopi-timer-pill" title="Suivi automatique du temps effectif de pratique sur le simulateur (traçabilité Qualiopi)">
+      <div class="qualiopi-timer-pill" title="Suivi automatique du temps effectif de pratique sur le simulateur">
         <span class="timer-dot" id="headerTimerDot"></span>
         <span style="color:var(--text-muted); font-weight:600;">Temps de pratique :</span>
         <span class="timer-clock" id="headerTimerValue">00:00:00</span>
@@ -909,8 +1061,7 @@
           <input type="text" id="learnerName" placeholder="Ex. Camille Dupont">
         </div>
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-          <button type="button" class="btn btn-success" onclick="downloadResultsReport('html')">⬇ Télécharger mes résultats (.HTML)</button>
-          <button type="button" class="btn btn-secondary" onclick="downloadResultsReport('txt')">⬇ Télécharger mes résultats (.TXT)</button>
+          <button type="button" class="btn btn-success" onclick="printPdfReport()">🖨 Imprimer / Enregistrer en PDF</button>
           <button type="button" class="btn btn-secondary" onclick="resetAllCases()">Réinitialiser les 10 cas</button>
         </div>
       </div>
@@ -969,6 +1120,7 @@
   </footer>
 </div>
 
+<div id="printReportContainer" aria-hidden="true"></div>
 <div id="toastMsg" class="toast-msg"></div>
 
 <script>
@@ -1243,7 +1395,7 @@
   });
 
   /* =========================================================================
-     SUIVI DU TEMPS EFFECTIF DE PRATIQUE (TRAÇABILITÉ QUALIOPI)
+     SUIVI DU TEMPS EFFECTIF DE PRATIQUE
      ========================================================================= */
   const sessionStartDate = new Date();
   let activePracticeSeconds = 0;
@@ -1898,7 +2050,10 @@
     showToast('Les 10 cas pratiques ont été réinitialisés.');
   }
 
-  function downloadResultsReport(format) {
+  function printPdfReport() {
+    const printContainer = document.getElementById('printReportContainer');
+    if (!printContainer) return;
+
     const learnerRaw = (document.getElementById('learnerName').value || '').trim();
     const learner = learnerRaw || 'Apprenant DEXFORMA';
     const exportDate = new Date();
@@ -1926,136 +2081,62 @@
 
     const total = practicalCases.length;
     const scorePct = Math.round((validCount / total) * 100);
-    const slugName = learner.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'apprenant';
 
-    if (format === 'txt') {
-      const lines = [
-        '========================================================================',
-        'DEXFORMA — BILAN D\'EVALUATION & TRACABILITE PEDAGOGIQUE (QUALIOPI)',
-        'Simulateur DJU / DJF / DJT & Normalisation Climatique',
-        '========================================================================',
-        `Apprenant               : ${learner}`,
-        `Debut de session        : ${startStr}`,
-        `Fin / Export du bilan   : ${endStr}`,
-        `Temps effectif actif    : ${durationStr}`,
-        `Score obtenu            : ${validCount} / ${total} cas valides (${scorePct} %)`,
-        `Exercices tentes        : ${attemptedCount} / ${total}`,
-        '========================================================================',
-        ''
-      ];
-
-      practicalCases.forEach(c => {
-        const st = caseStates[c.id];
-        const statusLabel = st.status === 'valid'
-          ? 'VALIDE'
-          : (st.status === 'wrong' ? 'INCORRECT' : 'NON REPONDU');
-        const userAns = (st.userAnswer || '').trim() !== '' ? `${st.userAnswer} ${c.unit}` : 'Aucune reponse';
-
-        lines.push(`------------------------------------------------------------------------`);
-        lines.push(`${c.title} [${c.level} - ${c.theme}]`);
-        lines.push(`Statut           : ${statusLabel}`);
-        lines.push(`Reponse saisie   : ${userAns}`);
-        lines.push(`Reponse attendue : ${c.expected.toLocaleString('fr-FR')} ${c.unit}`);
-        lines.push(`Enonce           : ${stripHtml(c.enonce)}`);
-        lines.push(`Correction       : ${stripHtml(c.explanation)}`);
-        lines.push('');
-      });
-
-      const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
-      triggerFileDownload(blob, `bilan-dju-dexforma-${slugName}.txt`);
-      showToast('Rapport TXT téléchargé avec succès !');
-      return;
-    }
-
-    // Export HTML autonome prêt à imprimer ou enregistrer en PDF
     const casesHtml = practicalCases.map(c => {
       const st = caseStates[c.id];
       const statusLabel = st.status === 'valid'
         ? '✓ Validé'
-        : (st.status === 'wrong' ? '✕ Incorrect' : '• Non répondu');
-      const statusBg = st.status === 'valid'
-        ? '#dcfce7; color:#166534; border:1px solid #86efac'
-        : (st.status === 'wrong' ? '#ffe4e6; color:#9f1239; border:1px solid #fda4af' : '#f3f4f6; color:#374151; border:1px solid #d1d5db');
+        : (st.status === 'wrong' ? '✕ À revoir' : '• Non répondu');
+      const statusCls = st.status === 'valid'
+        ? 'ok'
+        : (st.status === 'wrong' ? 'ko' : '');
       const userAns = (st.userAnswer || '').trim() !== ''
         ? `${escapeHtml(st.userAnswer)} ${escapeHtml(c.unit)}`
         : '<em>Aucune réponse saisie</em>';
 
       return `
-        <div style="border:1px solid #e5e7eb; border-radius:10px; padding:16px; margin-bottom:14px; page-break-inside:avoid;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:8px;">
-            <strong style="font-size:15px; color:#111827;">${escapeHtml(c.title)}</strong>
-            <span style="font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:${statusBg};">${statusLabel}</span>
+        <div class="print-case">
+          <div class="print-case-top">
+            <div class="print-case-title">${escapeHtml(c.title)}</div>
+            <span class="print-case-status ${statusCls}">${statusLabel}</span>
           </div>
-          <div style="font-size:12px; color:#6b21a8; font-weight:600; margin-bottom:8px;">Niveau : ${escapeHtml(c.level)} • Thème : ${escapeHtml(c.theme)}</div>
-          <div style="font-size:13px; color:#374151; background:#f9fafb; padding:10px 12px; border-radius:8px; margin-bottom:10px;">${c.enonce}</div>
-          <div style="display:flex; flex-wrap:wrap; gap:20px; font-size:13px; margin-bottom:10px;">
-            <div><strong>Votre réponse :</strong> ${userAns}</div>
-            <div><strong>Réponse attendue :</strong> <span style="color:#047857; font-weight:700;">${c.expected.toLocaleString('fr-FR')} ${escapeHtml(c.unit)}</span></div>
+          <div class="print-case-meta">Niveau : ${escapeHtml(c.level)} • Thème : ${escapeHtml(c.theme)}</div>
+          <div class="print-case-enonce">${c.enonce}</div>
+          <div class="print-case-answers">
+            <div><strong>Réponse saisie :</strong> ${userAns}</div>
+            <div><strong>Réponse attendue :</strong> ${c.expected.toLocaleString('fr-FR')} ${escapeHtml(c.unit)}</div>
           </div>
-          <div style="font-size:13px; color:#1f2937; background:#f5f3ff; border-left:4px solid #7e22ce; padding:10px 12px; border-radius:6px;">
-            ${c.explanation}
-          </div>
+          <div class="print-case-corr">${c.explanation}</div>
         </div>
       `;
     }).join('');
 
-    const reportHtml = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<title>Bilan Cas Pratiques DJU — ${escapeHtml(learner)}</title>
-<style>
-  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #111827; margin: 0; padding: 28px; background: #ffffff; line-height: 1.5; }
-  .wrap { max-width: 920px; margin: 0 auto; }
-  .header { background: linear-gradient(135deg, #4b1d70 0%, #1c0b2b 100%); color: #ffffff; padding: 22px 26px; border-radius: 14px; margin-bottom: 20px; }
-  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; background: rgba(255,255,255,0.16); padding: 4px 10px; border-radius: 999px; margin-bottom: 8px; }
-  .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 16px; margin-bottom: 22px; font-size: 13.5px; }
-  code { background: rgba(107, 33, 168, 0.1); padding: 1px 5px; border-radius: 4px; font-family: Consolas, monospace; }
-  @media print { body { padding: 10px; } }
-</style>
-</head>
-<body>
-  <div class="wrap">
-    <div class="header">
-      <div class="badge">DEXFORMA • Traçabilité Pédagogique &amp; Assiduité (Qualiopi)</div>
-      <h1 style="margin:0 0 6px; font-size:21px;">Bilan d'évaluation — Simulateur DJU / DJF / DJT &amp; Normalisation</h1>
-      <p style="margin:0; font-size:13px; color:#e9d5ff;">Attestation de réalisation des cas pratiques et relevé des temps de pratique sur simulateur</p>
-    </div>
+    printContainer.innerHTML = `
+      <div class="print-header">
+        <div class="print-brand">DEXFORMA • Module E-Learning Énergie</div>
+        <h1 class="print-title">Bilan des Cas Pratiques — Simulateur DJU / DJF / DJT &amp; Normalisation Climatique</h1>
+        <p class="print-subtitle">Récapitulatif de session, résultats obtenus et corrections détaillées</p>
+      </div>
 
-    <div class="meta-grid">
-      <div><strong>Apprenant :</strong> ${escapeHtml(learner)}</div>
-      <div><strong>Score obtenu :</strong> ${validCount} / ${total} cas validés (${scorePct} %)</div>
-      <div><strong>Début de session :</strong> ${escapeHtml(startStr)}</div>
-      <div><strong>Exercices tentés :</strong> ${attemptedCount} / ${total}</div>
-      <div><strong>Fin / Export du bilan :</strong> ${escapeHtml(endStr)}</div>
-      <div><strong>Temps effectif actif :</strong> ${escapeHtml(durationStr)}</div>
-    </div>
+      <div class="print-meta">
+        <div><strong>Apprenant :</strong> ${escapeHtml(learner)}</div>
+        <div><strong>Score global :</strong> ${validCount} / ${total} cas validés (${scorePct} %)</div>
+        <div><strong>Date et début de session :</strong> ${escapeHtml(startStr)}</div>
+        <div><strong>Exercices tentés :</strong> ${attemptedCount} / ${total}</div>
+        <div><strong>Date et heure d'édition :</strong> ${escapeHtml(endStr)}</div>
+        <div><strong>Durée de pratique :</strong> ${escapeHtml(durationStr)}</div>
+      </div>
 
-    ${casesHtml}
+      ${casesHtml}
 
-    <div style="text-align:center; font-size:12px; color:#6b7280; margin-top:24px; border-top:1px solid #e5e7eb; padding-top:12px;">
-      Document généré automatiquement par le simulateur pédagogique DEXFORMA • Vous pouvez imprimer cette page ou l'enregistrer au format PDF (Ctrl+P).
-    </div>
-  </div>
-</body>
-</html>`;
+      <div class="print-footer">
+        Document généré depuis le simulateur pédagogique DEXFORMA — Pour enregistrer en PDF, sélectionnez « Enregistrer au format PDF » comme destination d'impression.
+      </div>
+    `;
 
-    const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
-    triggerFileDownload(blob, `bilan-dju-dexforma-${slugName}.html`);
-    showToast('Rapport HTML téléchargé avec succès !');
-  }
-
-  function triggerFileDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
     setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 200);
+      window.print();
+    }, 60);
   }
 
   window.addEventListener('DOMContentLoaded', () => {
